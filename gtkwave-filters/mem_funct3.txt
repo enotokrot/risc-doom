@@ -1,0 +1,5 @@
+0 LB/SB
+1 LH/SH
+2 LW/SW
+4 LBU
+5 LHU

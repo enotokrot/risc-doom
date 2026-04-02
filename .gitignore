@@ -1,0 +1,13 @@
+.DS_Store
+*.vcd
+sim/tb_alu
+sim/tb_cpu
+sim/tb_suite
+quartus/db/
+quartus/incremental_db/
+quartus/output_files/
+quartus/*.rpt
+quartus/*.summary
+quartus/*.smsg
+quartus/*.jdi
+quartus/*.qws

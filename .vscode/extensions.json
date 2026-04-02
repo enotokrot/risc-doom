@@ -1,0 +1,16 @@
+{
+    "recommendations": [
+        "mshr-k.veriloghdl",
+        "teros-hdl.teroshdl",
+        "leafvmaple.verilog-style-guide-linter",
+        "ms-vscode.cpptools",
+        "llvm-vs-code-extensions.vscode-clangd"
+    ],
+    "comments": {
+        "mshr-k.veriloghdl":   "Verilog/SV syntax + ctags navigation",
+        "teros-hdl.teroshdl":  "Full HDL IDE: hierarchy, diagrams, linting via Verilator",
+        "leafvmaple.verilog-style-guide-linter": "Verilint style checks",
+        "ms-vscode.cpptools":  "C/C++ for Verilator harness and sw/ cross-compiler",
+        "llvm-vs-code-extensions.vscode-clangd": "Better C++ completion for Verilator"
+    }
+}

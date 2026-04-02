@@ -1,0 +1,107 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Sim: Full RV32IM test suite (48 tests)",
+            "type": "shell",
+            "command": "make sim_suite",
+            "group": { "kind": "test", "isDefault": false },
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Sim: ALU unit test",
+            "type": "shell",
+            "command": "make sim_alu",
+            "group": { "kind": "test", "isDefault": true },
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": {
+                "owner": "iverilog",
+                "fileLocation": ["relative", "${workspaceFolder}"],
+                "pattern": {
+                    "regexp": "^(.+):(\\d+): (.+)$",
+                    "file": 1, "line": 2, "message": 3
+                }
+            }
+        },
+        {
+            "label": "Sim: CPU integration test",
+            "type": "shell",
+            "command": "make sim_cpu",
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Sim: CPU with custom hex",
+            "type": "shell",
+            "command": "make -C sim run_cpu PROG=${input:hexFile}",
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Lint: Verilator",
+            "type": "shell",
+            "command": "make lint",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "shared" },
+            "problemMatcher": {
+                "owner": "verilator",
+                "fileLocation": ["relative", "${workspaceFolder}"],
+                "pattern": {
+                    "regexp": "^%(.+): (.+):(\\d+):(\\d+): (.+)$",
+                    "severity": 1, "file": 2, "line": 3, "column": 4, "message": 5
+                }
+            }
+        },
+        {
+            "label": "Sim: ALU + open GTKWave",
+            "type": "shell",
+            "command": "make -C sim alu && gtkwave sim/tb_alu.vcd &",
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Sim: CPU + open GTKWave",
+            "type": "shell",
+            "command": "make -C sim cpu && gtkwave sim/tb_cpu.vcd &",
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Synth: Quartus compile",
+            "type": "shell",
+            "command": "make syn",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "FPGA: Program (USB Blaster)",
+            "type": "shell",
+            "command": "make pgm",
+            "group": "build",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        },
+        {
+            "label": "Sim: All tests",
+            "type": "shell",
+            "command": "make sim",
+            "group": "test",
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        {
+            "id": "hexFile",
+            "type": "promptString",
+            "description": "Path to .hex program file",
+            "default": "sw/tests/prog.hex"
+        }
+    ]
+}

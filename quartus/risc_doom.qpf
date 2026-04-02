@@ -1,0 +1,5 @@
+QUARTUS_VERSION = "20.1"
+DATE = "00:00:00  January 1, 2024"
+
+# Revisions
+PROJECT_REVISION = "risc_doom"
