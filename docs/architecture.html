@@ -1,0 +1,1236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>risc-doom — Architecture</title>
+<style>
+  :root {
+    --bg:        #0b0d12;
+    --surface:   #11141b;
+    --surface-2: #161a22;
+    --border:    #232834;
+    --text:      #e6e8ed;
+    --muted:     #8b92a0;
+    --dim:       #5a6373;
+    --accent:    #6ee7b7;
+    --accent-2:  #60a5fa;
+    --warn:      #fbbf24;
+    --danger:    #f87171;
+    --code-bg:   #0a0c11;
+    --shadow:    0 1px 0 rgba(255,255,255,.03);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  /* ─── Sidebar ────────────────────────────────────────────── */
+  aside {
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    padding: 28px 22px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  aside h1 {
+    font-size: 18px;
+    margin: 0 0 4px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  aside .tag {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    display: block;
+  }
+  aside ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: section;
+  }
+  aside ol li {
+    counter-increment: section;
+    margin: 4px 0;
+  }
+  aside ol li a {
+    display: block;
+    padding: 6px 10px;
+    color: var(--muted);
+    text-decoration: none;
+    border-radius: 4px;
+    font-size: 13px;
+    transition: all 120ms ease;
+  }
+  aside ol li a::before {
+    content: counter(section, decimal-leading-zero);
+    color: var(--dim);
+    margin-right: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  aside ol li a:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  /* ─── Main column ──────────────────────────────────────── */
+  main {
+    padding: 56px 64px 120px;
+    max-width: 980px;
+  }
+  .hero {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 36px;
+    margin-bottom: 48px;
+  }
+  .hero h1 {
+    font-size: 42px;
+    margin: 0 0 8px;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero .sub {
+    color: var(--muted);
+    font-size: 17px;
+    margin: 0;
+  }
+  .hero .meta {
+    margin-top: 24px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+  }
+  .badge.warn { color: var(--warn); }
+  .badge.muted { color: var(--muted); }
+
+  section { margin: 60px 0; scroll-margin-top: 24px; }
+  section h2 {
+    font-size: 28px;
+    letter-spacing: -0.015em;
+    margin: 0 0 8px;
+    color: var(--text);
+    font-weight: 700;
+  }
+  section h2 .num {
+    color: var(--dim);
+    font-family: "SF Mono", monospace;
+    margin-right: 14px;
+    font-weight: 400;
+    font-size: 20px;
+  }
+  section .lede {
+    color: var(--muted);
+    font-size: 16px;
+    margin: 0 0 28px;
+    max-width: 720px;
+  }
+  section h3 {
+    font-size: 18px;
+    margin: 36px 0 12px;
+    color: var(--accent-2);
+    font-weight: 600;
+  }
+  section h4 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 28px 0 10px;
+    font-weight: 600;
+  }
+  p { margin: 0 0 16px; }
+  p.note {
+    background: var(--surface-2);
+    border-left: 3px solid var(--accent);
+    padding: 14px 18px;
+    border-radius: 0 6px 6px 0;
+    color: var(--text);
+    font-size: 14px;
+  }
+  p.warn { border-left-color: var(--warn); }
+  p.danger { border-left-color: var(--danger); }
+  code {
+    font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 13px;
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--text);
+  }
+  .kw  { color: #c084fc; }
+  .num { color: #fbbf24; }
+  .str { color: #6ee7b7; }
+  .cmt { color: var(--dim); font-style: italic; }
+  .reg { color: var(--accent-2); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 24px;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    background: var(--surface);
+  }
+  td.mono, th.mono { font-family: "SF Mono", monospace; }
+  tr:hover td { background: var(--surface); }
+
+  .figure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 24px 0;
+    overflow-x: auto;
+  }
+  .figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  .figure .caption {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    margin-top: 14px;
+    font-style: italic;
+  }
+
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 40px 24px 80px; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  /* SVG common styles */
+  svg text { font-family: "SF Mono", "JetBrains Mono", Menlo, monospace; fill: var(--text); }
+  svg .lbl { font-size: 11px; fill: var(--muted); }
+  svg .ttl { font-size: 13px; fill: var(--text); font-weight: 600; }
+  svg .box { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg .box-accent { fill: #1a2230; stroke: var(--accent-2); stroke-width: 1.5; }
+  svg .box-warn   { fill: #2a1f10; stroke: var(--warn);    stroke-width: 1.5; }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+  svg .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrow-acc); }
+  svg .dash { stroke-dasharray: 3 3; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b92a0"/>
+    </marker>
+    <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6ee7b7"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="layout">
+<aside>
+  <h1>risc-doom</h1>
+  <span class="tag">Architecture · v0.2</span>
+  <ol>
+    <li><a href="#overview">Overview & goals</a></li>
+    <li><a href="#hardware">Target hardware</a></li>
+    <li><a href="#system">System architecture</a></li>
+    <li><a href="#cpu">CPU microarchitecture</a></li>
+    <li><a href="#isa">Instruction set</a></li>
+    <li><a href="#hazards">Hazards & forwarding</a></li>
+    <li><a href="#memory">Memory system</a></li>
+    <li><a href="#sdram">SDRAM subsystem</a></li>
+    <li><a href="#icache">Instruction cache</a></li>
+    <li><a href="#boot">Boot & UART loader</a></li>
+    <li><a href="#doom">Doom considerations</a></li>
+    <li><a href="#perf">Performance budget</a></li>
+    <li><a href="#testing">Build & test flow</a></li>
+    <li><a href="#decisions">Design decisions</a></li>
+  </ol>
+</aside>
+
+<main>
+
+<div class="hero">
+  <h1>risc-doom</h1>
+  <p class="sub">A 5-stage RV32IM CPU built from scratch on a Cyclone IV FPGA, with the eventual goal of booting <code>doomgeneric</code>.</p>
+  <div class="meta">
+    <span class="badge">RV32IM</span>
+    <span class="badge">5-stage in-order</span>
+    <span class="badge">EP4CE6E22C8</span>
+    <span class="badge">50 MHz</span>
+    <span class="badge muted">48/48 tests passing</span>
+    <span class="badge warn">SDRAM &amp; cache: planned</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="overview">
+  <h2><span class="num">01</span>Overview &amp; goals</h2>
+  <p class="lede">Build a complete RV32IM CPU from scratch, integrate it with SDRAM, VGA, audio, and input on a small Cyclone IV dev board, and run Doom.</p>
+
+  <p>This project is end-to-end: HDL pipeline, memory controllers, peripherals, toolchain, software port, all the way to a frame on a CRT. The CPU is intentionally textbook: a classic 5-stage RISC pipeline (Hennessy &amp; Patterson Fig 4.51) with full forwarding, hazard detection, and the M-extension. Nothing exotic — the goal is to understand every wire and have a complete vertical slice working.</p>
+
+  <h3>Project status</h3>
+  <table>
+    <tr><th>Subsystem</th><th>Status</th><th>Notes</th></tr>
+    <tr><td>RV32I core</td><td><span class="badge">done</span></td><td>5 stages, forwarding, hazards, branches</td></tr>
+    <tr><td>RV32M extension</td><td><span class="badge">done</span></td><td>MUL/MULH/DIV/REM with all spec edge cases</td></tr>
+    <tr><td>Test suite</td><td><span class="badge">done</span></td><td>48 hand-assembled tests + 13 byte-lane tests</td></tr>
+    <tr><td>BRAM (boot ROM, data)</td><td><span class="badge">done</span></td><td>Byte-enable, dual-port, fits in M9K</td></tr>
+    <tr><td>UART TX</td><td><span class="badge">done</span></td><td>8N1, fixed baud, polling-only</td></tr>
+    <tr><td>SDRAM controller</td><td><span class="badge warn">design</span></td><td>This document — current milestone</td></tr>
+    <tr><td>I-cache (4 KB)</td><td><span class="badge warn">design</span></td><td>Direct-mapped, burst refill</td></tr>
+    <tr><td>UART loader stub</td><td><span class="badge warn">design</span></td><td>BRAM-resident bootloader</td></tr>
+    <tr><td>VGA controller</td><td><span class="badge muted">future</span></td><td>320×200 @ 70 Hz, palette indexed</td></tr>
+    <tr><td>SNES input</td><td><span class="badge muted">future</span></td><td>3-wire shift register</td></tr>
+    <tr><td>I²S audio</td><td><span class="badge muted">future</span></td><td>PCM5102A DAC</td></tr>
+    <tr><td>doomgeneric port</td><td><span class="badge muted">future</span></td><td>Cross-compile + RV32IM newlib</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="hardware">
+  <h2><span class="num">02</span>Target hardware</h2>
+  <p class="lede">Cyclone IV EP4CE6E22C8 — small, cheap, plentiful. Forces real engineering trade-offs.</p>
+
+  <table>
+    <tr><th>Resource</th><th>Available</th><th>Notes</th></tr>
+    <tr><td>Logic Elements</td><td class="mono">6,272</td><td>~4-input LUTs + flip-flops</td></tr>
+    <tr><td>Embedded memory (M9K)</td><td class="mono">270 Kb raw / 240 Kb usable</td><td>30 blocks × 9 Kbit; ~30 KB usable for byte-organised RAM (the 9th bit per byte is parity, reserved)</td></tr>
+    <tr><td>18×18 multipliers</td><td class="mono">15</td><td>Used by RV32M MUL</td></tr>
+    <tr><td>PLLs</td><td class="mono">2</td><td>One for CPU/SDRAM, one for VGA pixel clock</td></tr>
+    <tr><td>I/O pins</td><td class="mono">91</td><td>SDRAM, VGA, UART, GPIO, SNES, audio</td></tr>
+    <tr><td>SDRAM (off-chip)</td><td class="mono">Hynix HY57V641620ET-7 — 8 MB</td><td>SDR SDRAM, 4 banks × 4096 rows × 256 cols × 16 bits, CL=2 @ 100 MHz</td></tr>
+  </table>
+
+  <p class="warn note"><strong>The 30 KB usable M9K budget is the binding constraint.</strong> The original CLAUDE.md memory map (16 KB boot ROM + 64 KB data BRAM = 80 KB) is impossible — the chip only has ~30 KB of usable on-chip RAM. We go to a 4 KB boot ROM + 8 KB data BRAM and put everything else in SDRAM. Note: each M9K block holds <strong>1024 bytes</strong> of usable storage in any byte-organised configuration (the extra 1 Kbit is reserved for parity).</p>
+
+  <h3>M9K budget allocation</h3>
+  <table>
+    <tr><th>Block</th><th>Size</th><th>M9K blocks</th></tr>
+    <tr><td>Boot ROM (UART loader stub)</td><td class="mono">4 KB</td><td class="mono">4</td></tr>
+    <tr><td>Data BRAM (stack, zero-page)</td><td class="mono">8 KB</td><td class="mono">8</td></tr>
+    <tr><td>I-cache data array</td><td class="mono">4 KB</td><td class="mono">4</td></tr>
+    <tr><td>I-cache tags + valid</td><td class="mono">~640 B</td><td class="mono">1</td></tr>
+    <tr><td>VGA palette RAM (256×24)</td><td class="mono">768 B</td><td class="mono">1</td></tr>
+    <tr><td>Audio FIFO (512×16)</td><td class="mono">1 KB</td><td class="mono">1</td></tr>
+    <tr><td><strong>Used</strong></td><td><strong>~14 KB</strong></td><td><strong>19 / 30</strong></td></tr>
+    <tr><td>Free for expansion</td><td></td><td class="mono">11</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="system">
+  <h2><span class="num">03</span>System architecture</h2>
+  <p class="lede">CPU + memory subsystem + peripherals, all on a single 50 MHz clock domain (the VGA pixel clock is the only exception, generated separately at 25.175 MHz).</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 900 540" width="900" height="540" xmlns="http://www.w3.org/2000/svg">
+      <!-- CPU box -->
+      <rect class="box-accent" x="350" y="20" width="200" height="80" rx="6"/>
+      <text x="450" y="48" text-anchor="middle" class="ttl">rv32im_cpu</text>
+      <text x="450" y="66" text-anchor="middle" class="lbl">5-stage pipeline</text>
+      <text x="450" y="82" text-anchor="middle" class="lbl">IF · ID · EX · MEM · WB</text>
+
+      <!-- IF side: I-router -->
+      <rect class="box" x="60" y="150" width="180" height="60" rx="6"/>
+      <text x="150" y="178" text-anchor="middle" class="ttl">imem_router</text>
+      <text x="150" y="196" text-anchor="middle" class="lbl">addr-decode mux</text>
+
+      <!-- I-cache -->
+      <rect class="box-accent" x="60" y="240" width="180" height="60" rx="6"/>
+      <text x="150" y="268" text-anchor="middle" class="ttl">icache 4 KB</text>
+      <text x="150" y="286" text-anchor="middle" class="lbl">direct-mapped, 16 B lines</text>
+
+      <!-- D side: D-router -->
+      <rect class="box" x="660" y="150" width="180" height="60" rx="6"/>
+      <text x="750" y="178" text-anchor="middle" class="ttl">dmem_router</text>
+      <text x="750" y="196" text-anchor="middle" class="lbl">addr-decode mux</text>
+
+      <!-- BRAM (boot ROM + data) -->
+      <rect class="box" x="280" y="150" width="160" height="60" rx="6"/>
+      <text x="360" y="178" text-anchor="middle" class="ttl">BRAM</text>
+      <text x="360" y="196" text-anchor="middle" class="lbl">4 KB ROM · 8 KB RAM</text>
+
+      <!-- MMIO -->
+      <rect class="box" x="460" y="150" width="180" height="60" rx="6"/>
+      <text x="550" y="178" text-anchor="middle" class="ttl">MMIO peripherals</text>
+      <text x="550" y="196" text-anchor="middle" class="lbl">UART · GPIO · TIMER · I²S</text>
+
+      <!-- Arbiter -->
+      <rect class="box-warn" x="380" y="340" width="240" height="60" rx="6"/>
+      <text x="500" y="368" text-anchor="middle" class="ttl">sdram_arbiter</text>
+      <text x="500" y="386" text-anchor="middle" class="lbl">D-side priority, no preempt</text>
+
+      <!-- SDRAM ctrl -->
+      <rect class="box-warn" x="380" y="420" width="240" height="60" rx="6"/>
+      <text x="500" y="448" text-anchor="middle" class="ttl">sdram_ctrl FSM</text>
+      <text x="500" y="466" text-anchor="middle" class="lbl">close-page · CL=2 · auto-refresh</text>
+
+      <!-- IS42 chip -->
+      <rect class="box" x="380" y="500" width="240" height="34" rx="4"/>
+      <text x="500" y="522" text-anchor="middle" class="ttl">HY57V641620 · 8 MB</text>
+
+      <!-- Arrows: CPU ↔ routers -->
+      <path class="arrow" d="M390 100 L150 150"/>
+      <path class="arrow" d="M510 100 L750 150"/>
+
+      <!-- I-router → BRAM, I-router → I-cache -->
+      <path class="arrow" d="M240 180 L280 180"/>
+      <path class="arrow" d="M150 210 L150 240"/>
+      <text x="170" y="228" class="lbl">SDRAM addrs</text>
+      <text x="246" y="170" class="lbl">ROM addrs</text>
+
+      <!-- D-router → BRAM, MMIO, SDRAM -->
+      <path class="arrow" d="M660 180 L640 180"/>
+      <path class="arrow" d="M750 210 L500 340"/>
+      <text x="688" y="170" class="lbl">MMIO/BRAM</text>
+
+      <!-- I-cache → arbiter -->
+      <path class="arrow" d="M150 300 L380 360"/>
+      <text x="240" y="320" class="lbl">refill (burst)</text>
+
+      <!-- Arbiter → controller -->
+      <path class="arrow" d="M500 400 L500 420"/>
+
+      <!-- Controller → chip -->
+      <path class="arrow" d="M500 480 L500 500"/>
+    </svg>
+    <div class="caption">Figure 1 — Top-level block diagram. Accent borders mark blocks that go through the SDRAM path; orange borders are the SDRAM subsystem itself.</div>
+  </div>
+
+  <p>The key idea: <strong>two independent memory paths.</strong> The instruction-fetch path goes through a router that picks BRAM (boot ROM, zero latency) or the I-cache (which fronts SDRAM). The data path goes through a router that picks BRAM, MMIO, or SDRAM directly. Both paths converge at the SDRAM arbiter when they need the chip.</p>
+
+  <p>This means three different "memories" with very different latencies coexist behind a uniform interface:</p>
+  <table>
+    <tr><th>Region</th><th>Backing</th><th>Read latency</th><th>Stall?</th></tr>
+    <tr><td>0x0000_0000–0x0000_0FFF</td><td>BRAM boot ROM</td><td class="mono">0 cycle</td><td>no</td></tr>
+    <tr><td>0x0001_0000–0x0001_1FFF</td><td>BRAM data</td><td class="mono">0 cycle</td><td>no</td></tr>
+    <tr><td>0x2000_0000–0x207F_FFFF</td><td>SDRAM (cached for I, raw for D)</td><td class="mono">1 (I-hit) / 10 (D / I-miss avg)</td><td>yes</td></tr>
+    <tr><td>0x4000_xxxx</td><td>MMIO peripherals</td><td class="mono">0 cycle</td><td>no</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="cpu">
+  <h2><span class="num">04</span>CPU microarchitecture</h2>
+  <p class="lede">Five stages, in-order, single-issue. The textbook diagram with all the wires actually drawn.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 920 360" width="920" height="360" xmlns="http://www.w3.org/2000/svg">
+      <!-- Pipeline stages -->
+      <rect class="box-accent" x="20"  y="40" width="160" height="120" rx="6"/>
+      <rect class="box-accent" x="200" y="40" width="160" height="120" rx="6"/>
+      <rect class="box-accent" x="380" y="40" width="160" height="120" rx="6"/>
+      <rect class="box-accent" x="560" y="40" width="160" height="120" rx="6"/>
+      <rect class="box-accent" x="740" y="40" width="160" height="120" rx="6"/>
+
+      <text x="100" y="65"  text-anchor="middle" class="ttl">IF</text>
+      <text x="280" y="65"  text-anchor="middle" class="ttl">ID</text>
+      <text x="460" y="65"  text-anchor="middle" class="ttl">EX</text>
+      <text x="640" y="65"  text-anchor="middle" class="ttl">MEM</text>
+      <text x="820" y="65"  text-anchor="middle" class="ttl">WB</text>
+
+      <text x="100" y="92"  text-anchor="middle" class="lbl">PC</text>
+      <text x="100" y="108" text-anchor="middle" class="lbl">imem fetch</text>
+      <text x="100" y="124" text-anchor="middle" class="lbl">PC + 4</text>
+
+      <text x="280" y="92"  text-anchor="middle" class="lbl">decode</text>
+      <text x="280" y="108" text-anchor="middle" class="lbl">regfile read</text>
+      <text x="280" y="124" text-anchor="middle" class="lbl">imm gen</text>
+      <text x="280" y="140" text-anchor="middle" class="lbl">control sig</text>
+
+      <text x="460" y="92"  text-anchor="middle" class="lbl">ALU</text>
+      <text x="460" y="108" text-anchor="middle" class="lbl">forwarding mux</text>
+      <text x="460" y="124" text-anchor="middle" class="lbl">branch resolve</text>
+      <text x="460" y="140" text-anchor="middle" class="lbl">addr calc</text>
+
+      <text x="640" y="92"  text-anchor="middle" class="lbl">dmem read</text>
+      <text x="640" y="108" text-anchor="middle" class="lbl">dmem write</text>
+      <text x="640" y="124" text-anchor="middle" class="lbl">byte/half align</text>
+      <text x="640" y="140" text-anchor="middle" class="lbl">sign extend</text>
+
+      <text x="820" y="92"  text-anchor="middle" class="lbl">regfile write</text>
+      <text x="820" y="108" text-anchor="middle" class="lbl">result mux</text>
+      <text x="820" y="124" text-anchor="middle" class="lbl">ALU/MEM/PC+4</text>
+
+      <!-- Pipeline registers as bars -->
+      <rect fill="#fbbf24" opacity="0.5" x="178" y="40" width="4" height="120"/>
+      <rect fill="#fbbf24" opacity="0.5" x="358" y="40" width="4" height="120"/>
+      <rect fill="#fbbf24" opacity="0.5" x="538" y="40" width="4" height="120"/>
+      <rect fill="#fbbf24" opacity="0.5" x="718" y="40" width="4" height="120"/>
+
+      <text x="180" y="180" text-anchor="middle" class="lbl">IF/ID</text>
+      <text x="360" y="180" text-anchor="middle" class="lbl">ID/EX</text>
+      <text x="540" y="180" text-anchor="middle" class="lbl">EX/MEM</text>
+      <text x="720" y="180" text-anchor="middle" class="lbl">MEM/WB</text>
+
+      <!-- Forwarding paths -->
+      <path class="arrow-accent" d="M540 160 Q500 240 460 160"/>
+      <path class="arrow-accent" d="M720 160 Q580 290 460 160"/>
+      <text x="500" y="248" text-anchor="middle" class="lbl" fill="#6ee7b7">EX/MEM → EX</text>
+      <text x="580" y="305" text-anchor="middle" class="lbl" fill="#6ee7b7">MEM/WB → EX</text>
+
+      <!-- Hazard unit -->
+      <rect class="box-warn" x="20" y="280" width="160" height="50" rx="6"/>
+      <text x="100" y="305" text-anchor="middle" class="ttl">hazard_unit</text>
+      <text x="100" y="320" text-anchor="middle" class="lbl">stall · flush · forward</text>
+
+      <path class="arrow" d="M180 305 L460 200" class="dash"/>
+    </svg>
+    <div class="caption">Figure 2 — 5-stage pipeline with forwarding paths drawn in green. Yellow bars are the pipeline registers. The hazard unit observes the ID and EX/MEM stages and drives stall/flush signals.</div>
+  </div>
+
+  <h3>Stage-by-stage</h3>
+
+  <h4>IF — Instruction Fetch</h4>
+  <p>Drives <code>imem_addr = PC</code>, captures <code>imem_data</code> on the next clock edge into IF/ID. PC normally increments by 4; on a taken branch or jump it's overwritten with the target computed in EX. The fetch path goes through <code>imem_router</code> → either BRAM or I-cache. On an I-cache miss, <code>imem_ready</code> drops, the IF stage stalls, and the rest of the pipeline drains.</p>
+
+  <h4>ID — Instruction Decode</h4>
+  <p>Pure combinational. Splits the instruction word into opcode/funct3/funct7/rs1/rs2/rd, generates the immediate (sign-extended for I/S/B/J types, upper-shifted for U), produces all control signals (<code>alu_op</code>, <code>mem_read</code>, <code>mem_write</code>, <code>reg_write</code>, <code>branch</code>, <code>jump</code>, etc.), and reads the register file. The regfile uses a write-before-read trick so that an instruction in WB writing to <code>x5</code> is visible to an instruction in ID reading <code>x5</code> on the same cycle.</p>
+
+  <h4>EX — Execute</h4>
+  <p>The ALU does all integer math, shifts, and comparisons. Forwarding muxes select operand sources: register file value, EX/MEM forward, or MEM/WB forward, picked by the hazard unit. Branch conditions (BEQ/BNE/BLT/BGE/BLTU/BGEU) are evaluated combinationally on the forwarded operands; on a taken branch, IF and ID are flushed and PC is redirected. JAL/JALR also resolve here.</p>
+
+  <h4>MEM — Memory access</h4>
+  <p>For loads: drive <code>dmem_addr</code>, capture <code>dmem_rdata</code>. For stores: drive address, write data, and byte enables. The byte-enable logic shifts the store data into the right lane based on <code>addr[1:0]</code> and the funct3 size code. For loads, the read data is right-shifted to bring the requested byte/half to the low lane, then sign- or zero-extended.</p>
+
+  <h4>WB — Write Back</h4>
+  <p>Selects between ALU result, memory read data, or PC+4 (for JAL/JALR link), and writes to <code>rd</code> in the register file. <code>x0</code> writes are silently dropped at the regfile.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="isa">
+  <h2><span class="num">05</span>Instruction set</h2>
+  <p class="lede">Full RV32I + RV32M. 47 distinct instructions plus FENCE (NOP) and EBREAK (decoded as ECALL).</p>
+
+  <h3>RV32I — Base integer</h3>
+  <table>
+    <tr><th>Type</th><th>Instructions</th><th>Format</th></tr>
+    <tr><td>Reg-imm arithmetic</td><td class="mono">ADDI · SLTI · SLTIU · XORI · ORI · ANDI · SLLI · SRLI · SRAI</td><td>I</td></tr>
+    <tr><td>Reg-reg arithmetic</td><td class="mono">ADD · SUB · SLL · SLT · SLTU · XOR · SRL · SRA · OR · AND</td><td>R</td></tr>
+    <tr><td>Upper-immediate</td><td class="mono">LUI · AUIPC</td><td>U</td></tr>
+    <tr><td>Loads</td><td class="mono">LB · LH · LW · LBU · LHU</td><td>I</td></tr>
+    <tr><td>Stores</td><td class="mono">SB · SH · SW</td><td>S</td></tr>
+    <tr><td>Branches</td><td class="mono">BEQ · BNE · BLT · BGE · BLTU · BGEU</td><td>B</td></tr>
+    <tr><td>Jumps</td><td class="mono">JAL · JALR</td><td>J · I</td></tr>
+    <tr><td>System</td><td class="mono">ECALL · EBREAK · FENCE (NOP)</td><td>I</td></tr>
+  </table>
+
+  <h3>RV32M — Multiply / Divide</h3>
+  <table>
+    <tr><th>Mnemonic</th><th>Operation</th><th>Spec edge case handling</th></tr>
+    <tr><td class="mono">MUL</td><td>rd ← (rs1 × rs2)[31:0]</td><td>—</td></tr>
+    <tr><td class="mono">MULH</td><td>rd ← (signed rs1 × signed rs2)[63:32]</td><td>—</td></tr>
+    <tr><td class="mono">MULHSU</td><td>rd ← (signed rs1 × unsigned rs2)[63:32]</td><td>—</td></tr>
+    <tr><td class="mono">MULHU</td><td>rd ← (unsigned rs1 × unsigned rs2)[63:32]</td><td>—</td></tr>
+    <tr><td class="mono">DIV</td><td>signed quotient</td><td>÷0 → −1; INT_MIN ÷ −1 → INT_MIN</td></tr>
+    <tr><td class="mono">DIVU</td><td>unsigned quotient</td><td>÷0 → 2³² − 1</td></tr>
+    <tr><td class="mono">REM</td><td>signed remainder</td><td>÷0 → rs1; INT_MIN % −1 → 0</td></tr>
+    <tr><td class="mono">REMU</td><td>unsigned remainder</td><td>÷0 → rs1</td></tr>
+  </table>
+
+  <p class="warn note"><strong>Combinational divider warning.</strong> The current <code>rv32im_alu.v</code> uses Verilog <code>/</code> and <code>%</code> directly. This works in simulation but synthesizes to a huge LUT chain that won't meet 50 MHz timing on Cyclone IV. A multi-cycle iterative divider must replace it before FPGA bring-up.</p>
+
+  <h3>Encoding example — ADDI</h3>
+  <pre><code>           imm[11:0]    rs1   funct3   rd   opcode
+            |--------|  |---| |-----| |---| |-----|
+addi x1,x0,256:
+  bits:    000100000000 00000  000   00001 0010011
+  hex:     0x10000093
+
+           ↑ +256       ↑ x0          ↑ x1   ↑ OP-IMM
+</code></pre>
+  <p>This is the very first instruction the byte-lane test runs. The decoder pulls out <code>imm_i = sign_extend(instr[31:20])</code>, sees <code>opcode = OP-IMM</code> with <code>funct3 = 000</code>, and routes the addition through the ALU as <code>ALU_ADD</code>.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="hazards">
+  <h2><span class="num">06</span>Hazards &amp; forwarding</h2>
+  <p class="lede">Three classes of hazard, each with a specific resolution. Plus a fourth class — memory stalls — being added for the SDRAM milestone.</p>
+
+  <h3>Class 1 — RAW data hazards (resolved by forwarding)</h3>
+  <p>If an instruction in EX needs a register that an older instruction in EX/MEM or MEM/WB is about to write, the regfile read in ID was stale. Two forwarding paths fix this without stalling:</p>
+  <table>
+    <tr><th>Path</th><th>Source</th><th>Sink</th><th>When</th></tr>
+    <tr><td class="mono">FWD_MEM</td><td>EX/MEM.alu_result</td><td>EX operand mux</td><td>idex.rsX == exmem.rd &amp; exmem.reg_write</td></tr>
+    <tr><td class="mono">FWD_WB</td><td>MEM/WB.result</td><td>EX operand mux</td><td>idex.rsX == memwb.rd &amp; memwb.reg_write</td></tr>
+  </table>
+  <p>Priority: FWD_MEM beats FWD_WB (the closer instruction is the more recent value). The register file also implements <strong>write-before-read</strong> internally so that a WB write and an ID read of the same register on the same cycle returns the new value — this covers the third RAW case (instruction in WB → instruction in ID).</p>
+
+  <h3>Class 2 — Load-use hazard (resolved by 1-cycle stall)</h3>
+  <p>A load result isn't available until end-of-MEM. If the very next instruction needs that value in EX, no forwarding path exists (the data hasn't been read yet when EX needs it). The hazard unit detects this and inserts one bubble:</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 220" width="700" height="220" xmlns="http://www.w3.org/2000/svg">
+      <text x="20"  y="30" class="lbl">cycle</text>
+      <text x="120" y="30" class="ttl">1</text>
+      <text x="200" y="30" class="ttl">2</text>
+      <text x="280" y="30" class="ttl">3</text>
+      <text x="360" y="30" class="ttl">4</text>
+      <text x="440" y="30" class="ttl">5</text>
+      <text x="520" y="30" class="ttl">6</text>
+      <text x="600" y="30" class="ttl">7</text>
+
+      <text x="20" y="70" class="lbl">lw x1,0(x2)</text>
+      <rect class="box-accent" x="100" y="55" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="180" y="55" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="260" y="55" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="340" y="55" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="420" y="55" width="60" height="22" rx="3"/>
+      <text x="130" y="71" text-anchor="middle" class="lbl">IF</text>
+      <text x="210" y="71" text-anchor="middle" class="lbl">ID</text>
+      <text x="290" y="71" text-anchor="middle" class="lbl">EX</text>
+      <text x="370" y="71" text-anchor="middle" class="lbl">MEM</text>
+      <text x="450" y="71" text-anchor="middle" class="lbl">WB</text>
+
+      <text x="20" y="105" class="lbl">add x3,x1,x4</text>
+      <rect class="box-accent" x="180" y="90" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="260" y="90" width="60" height="22" rx="3"/>
+      <rect class="box-warn"   x="340" y="90" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="420" y="90" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="500" y="90" width="60" height="22" rx="3"/>
+      <rect class="box-accent" x="580" y="90" width="60" height="22" rx="3"/>
+      <text x="210" y="106" text-anchor="middle" class="lbl">IF</text>
+      <text x="290" y="106" text-anchor="middle" class="lbl">ID</text>
+      <text x="370" y="106" text-anchor="middle" class="lbl" fill="#fbbf24">stall</text>
+      <text x="450" y="106" text-anchor="middle" class="lbl">EX</text>
+      <text x="530" y="106" text-anchor="middle" class="lbl">MEM</text>
+      <text x="610" y="106" text-anchor="middle" class="lbl">WB</text>
+
+      <path class="arrow-accent" d="M400 66 L450 90"/>
+      <text x="430" y="78" class="lbl" fill="#6ee7b7">fwd MEM/WB → EX</text>
+
+      <text x="20" y="155" class="lbl">→ 1 bubble inserted; ADD&apos;s EX is delayed by 1 cycle so the LW result can be forwarded from MEM/WB.</text>
+    </svg>
+    <div class="caption">Figure 3 — Load-use hazard. The orange box is the stall slot.</div>
+  </div>
+
+  <h3>Class 3 — Control hazards (branches/jumps, resolved by 2-bubble flush)</h3>
+  <p>Branches resolve in EX, by which time two younger instructions are already in the pipe (in IF and ID). The CPU uses <strong>predict-not-taken</strong>: it speculatively fetches PC+4. If the branch is actually taken, those two instructions are squashed by clearing the IF/ID and ID/EX registers (turning them into NOPs) and PC is redirected to the branch target. Two-cycle penalty per taken branch.</p>
+
+  <h3>Class 4 — Memory stalls (new — for SDRAM/I-cache milestone)</h3>
+  <p>Two new stall sources:</p>
+  <ul>
+    <li><strong>I-cache miss:</strong> the IF stage's <code>imem_ready</code> signal drops while the cache controller fetches a line from SDRAM (~10 cycles). PC and IF/ID freeze; ID/EX/MEM/WB continue draining naturally.</li>
+    <li><strong>D-side SDRAM access:</strong> the MEM stage's <code>dmem_ready</code> signal drops while the SDRAM controller services a load or store (~5–6 cycles). The whole pipeline freezes — PC, IF/ID, ID/EX, EX/MEM, MEM/WB all hold their state. When data arrives, the pipe resumes.</li>
+  </ul>
+  <p>Both reuse the existing stall machinery in <code>rv32im_hazard.v</code>. The hazard unit gets two new inputs and ORs them into the existing stall conditions. No microarchitectural changes — the pipeline doesn't even know SDRAM exists, just that "memory said wait."</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="memory">
+  <h2><span class="num">07</span>Memory system</h2>
+  <p class="lede">Three address regions, three different latencies, one uniform load/store interface.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 360" width="700" height="360" xmlns="http://www.w3.org/2000/svg">
+      <!-- Vertical address space -->
+      <rect class="box-accent" x="220" y="30"  width="260" height="38" rx="4"/>
+      <text x="350" y="55" text-anchor="middle" class="ttl">Boot ROM · 4 KB</text>
+      <text x="200" y="50" text-anchor="end"   class="lbl">0x0000_0000</text>
+      <text x="500" y="50" class="lbl">BRAM · 0 cycle</text>
+
+      <rect fill="none" stroke="#5a6373" stroke-dasharray="2 4" x="220" y="78" width="260" height="20"/>
+      <text x="350" y="92" text-anchor="middle" class="lbl" fill="#5a6373">unused</text>
+
+      <rect class="box-accent" x="220" y="108" width="260" height="38" rx="4"/>
+      <text x="350" y="133" text-anchor="middle" class="ttl">Data BRAM · 8 KB</text>
+      <text x="200" y="128" text-anchor="end"   class="lbl">0x0001_0000</text>
+      <text x="500" y="128" class="lbl">stack, zero-page</text>
+
+      <rect fill="none" stroke="#5a6373" stroke-dasharray="2 4" x="220" y="156" width="260" height="20"/>
+      <text x="350" y="170" text-anchor="middle" class="lbl" fill="#5a6373">unused</text>
+
+      <rect class="box-warn" x="220" y="186" width="260" height="56" rx="4"/>
+      <text x="350" y="210" text-anchor="middle" class="ttl">SDRAM · 8 MB</text>
+      <text x="350" y="228" text-anchor="middle" class="lbl">code · .data · heap · framebuffer</text>
+      <text x="200" y="206" text-anchor="end"   class="lbl">0x2000_0000</text>
+      <text x="500" y="206" class="lbl">~10 cycles uncached</text>
+      <text x="500" y="222" class="lbl">~1 cycle I-cache hit</text>
+
+      <rect fill="none" stroke="#5a6373" stroke-dasharray="2 4" x="220" y="252" width="260" height="20"/>
+
+      <rect class="box" x="220" y="282" width="260" height="38" rx="4"/>
+      <text x="350" y="307" text-anchor="middle" class="ttl">MMIO · UART · GPIO · TIMER · I²S</text>
+      <text x="200" y="302" text-anchor="end"   class="lbl">0x4000_0000</text>
+      <text x="500" y="302" class="lbl">async, no stall</text>
+
+      <text x="350" y="345" text-anchor="middle" class="lbl">↓ higher addresses</text>
+    </svg>
+    <div class="caption">Figure 4 — Memory map. Orange = stalled access, blue = single-cycle.</div>
+  </div>
+
+  <h3>BRAM organisation — byte-enable trick</h3>
+  <p>The 32-bit data BRAM is built from four parallel 8-bit-wide M9K planes (one per byte lane). Each plane has its own write enable, so a store-byte (SB) writes to exactly one plane while leaving the others untouched. This avoids the read-modify-write cycle a naive 32-bit BRAM would need:</p>
+  <pre><code><span class="kw">always</span> @(<span class="kw">posedge</span> clk) <span class="kw">begin</span>
+  <span class="kw">if</span> (we[0]) mem0[addr] &lt;= wdata[ 7:0]; <span class="cmt">// byte 0</span>
+  <span class="kw">if</span> (we[1]) mem1[addr] &lt;= wdata[15:8]; <span class="cmt">// byte 1</span>
+  <span class="kw">if</span> (we[2]) mem2[addr] &lt;= wdata[23:16]; <span class="cmt">// byte 2</span>
+  <span class="kw">if</span> (we[3]) mem3[addr] &lt;= wdata[31:24]; <span class="cmt">// byte 3</span>
+<span class="kw">end</span></code></pre>
+
+  <h3>Sub-word loads — byte-lane shifting</h3>
+  <p>The CPU always reads a full 32-bit word from memory; the byte or halfword the program actually wants might be at any of the four lanes within that word. The MEM stage shifts the raw word right by <code>addr[1:0] * 8</code> bits before sign- or zero-extending:</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 220" width="720" height="220" xmlns="http://www.w3.org/2000/svg">
+      <!-- Memory word -->
+      <text x="20" y="30" class="lbl">memory word @ 0x100:</text>
+      <rect class="box" x="180" y="20" width="80" height="40" rx="3"/>
+      <rect class="box" x="260" y="20" width="80" height="40" rx="3"/>
+      <rect class="box" x="340" y="20" width="80" height="40" rx="3"/>
+      <rect class="box" x="420" y="20" width="80" height="40" rx="3"/>
+      <text x="220" y="46" text-anchor="middle" class="ttl">0xEF</text>
+      <text x="300" y="46" text-anchor="middle" class="ttl">0xBE</text>
+      <text x="380" y="46" text-anchor="middle" class="ttl">0xAD</text>
+      <text x="460" y="46" text-anchor="middle" class="ttl">0xDE</text>
+      <text x="220" y="76" text-anchor="middle" class="lbl">addr+0</text>
+      <text x="300" y="76" text-anchor="middle" class="lbl">addr+1</text>
+      <text x="380" y="76" text-anchor="middle" class="lbl">addr+2</text>
+      <text x="460" y="76" text-anchor="middle" class="lbl">addr+3</text>
+
+      <!-- Examples -->
+      <text x="20"  y="115" class="lbl">LBU x3, 1(x1):</text>
+      <text x="180" y="115" class="lbl">shift right 8 → 0x00DEADBE → LBU = </text>
+      <text x="510" y="115" class="ttl" fill="#6ee7b7">0x000000BE</text>
+
+      <text x="20"  y="140" class="lbl">LBU x4, 3(x1):</text>
+      <text x="180" y="140" class="lbl">shift right 24 → 0x000000DE → LBU = </text>
+      <text x="510" y="140" class="ttl" fill="#6ee7b7">0x000000DE</text>
+
+      <text x="20"  y="165" class="lbl">LH  x5, 2(x1):</text>
+      <text x="180" y="165" class="lbl">shift right 16 → 0x0000DEAD → LH  = </text>
+      <text x="510" y="165" class="ttl" fill="#6ee7b7">0xFFFFDEAD</text>
+      <text x="600" y="165" class="lbl">(sign-ext)</text>
+
+      <text x="20"  y="195" class="lbl">LW  x6, 0(x1):</text>
+      <text x="180" y="195" class="lbl">no shift → </text>
+      <text x="380" y="195" class="ttl" fill="#6ee7b7">0xDEADBEEF</text>
+    </svg>
+    <div class="caption">Figure 5 — Byte-lane selection. The single shift handles all four byte and both halfword positions; sign/zero extension happens after the shift.</div>
+  </div>
+
+  <p>This was a real bug — the original code always read from the lowest byte lanes regardless of <code>addr[1:0]</code>. The 48-instruction test suite missed it because all sub-word load tests stored and loaded at offset 0. A new <code>tb_bytelane.v</code> testbench (13 tests) covers all four byte offsets and both halfword offsets.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="sdram">
+  <h2><span class="num">08</span>SDRAM subsystem</h2>
+  <p class="lede">The most complex remaining hardware piece. 8 MB of off-chip memory holding code, data, heap, and framebuffer.</p>
+
+  <h3>Why we need it</h3>
+  <p>Doom won't fit in BRAM. The full code segment is ~200 KB, the heap (Z_Init) wants ~6 MB, and the 320×200 8-bit framebuffer is 64 KB. The EP4CE6 has only ~30 KB of usable on-chip RAM, so SDRAM is the only option.</p>
+
+  <h3>Chip — Hynix HY57V641620ET-7</h3>
+  <table>
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Capacity</td><td class="mono">8 MB (64 Mbit)</td></tr>
+    <tr><td>Organisation</td><td class="mono">4 banks × 4096 rows × 256 cols × 16 bits</td></tr>
+    <tr><td>Address fields</td><td class="mono">12-bit row · 8-bit col · 2-bit bank</td></tr>
+    <tr><td>Data bus width</td><td class="mono">×16</td></tr>
+    <tr><td>Speed grade</td><td class="mono">-7 (CL=2 max 100 MHz, CL=3 max 143 MHz)</td></tr>
+    <tr><td>CAS latency we use</td><td class="mono">CL = 2</td></tr>
+    <tr><td>tAC at CL=2 (max)</td><td class="mono">6 ns</td></tr>
+    <tr><td>Refresh requirement</td><td class="mono">4096 rows / 64 ms</td></tr>
+    <tr><td>Burst lengths supported</td><td class="mono">1 / 2 / 4 / 8 / full-page</td></tr>
+  </table>
+
+  <p>We run the chip at 50 MHz — exactly half its CL=2 max. That gives a clean <strong>2× timing margin</strong>: tAC=6 ns leaves 14 ns of setup margin to capture read data on the next clock edge. Single clock domain shared with the CPU, no FIFOs, no clock crossing.</p>
+
+  <h3>Timing parameters at 50 MHz (20 ns clock) — confirmed from datasheet, -7 worst case</h3>
+  <table>
+    <tr><th>Symbol</th><th>Spec</th><th>Cycles needed</th><th>FSM wait</th><th>Meaning</th></tr>
+    <tr><td class="mono">tRCD</td><td>20 ns</td><td>1.0</td><td><strong>2</strong></td><td>ACTIVE → READ/WRITE (+1 cyc safety margin)</td></tr>
+    <tr><td class="mono">tRP</td><td>20 ns</td><td>1.0</td><td><strong>2</strong></td><td>PRECHARGE → next ACTIVE (+1 cyc safety)</td></tr>
+    <tr><td class="mono">tRAS (min)</td><td>42 ns</td><td>2.1</td><td><strong>3</strong></td><td>Row open minimum</td></tr>
+    <tr><td class="mono">tRC</td><td>63 ns</td><td>3.15</td><td><strong>4</strong></td><td>ACTIVE → ACTIVE same bank</td></tr>
+    <tr><td class="mono">tRRC</td><td>63 ns</td><td>3.15</td><td><strong>4</strong></td><td>AUTO-REFRESH cycle (datasheet uses tRC for refresh)</td></tr>
+    <tr><td class="mono">tRRD</td><td>14 ns</td><td>0.7</td><td><strong>1</strong></td><td>Bank-to-bank ACTIVE delay</td></tr>
+    <tr><td class="mono">tDPL (tWR)</td><td>2 CLK</td><td>—</td><td><strong>2</strong></td><td>Write data → PRECHARGE</td></tr>
+    <tr><td class="mono">tMRD</td><td>2 CLK</td><td>—</td><td><strong>2</strong></td><td>LOAD-MODE → next command</td></tr>
+    <tr><td class="mono">CL</td><td>—</td><td>—</td><td><strong>2</strong></td><td>READ → data on bus</td></tr>
+    <tr><td class="mono">tREF</td><td>64 ms / 4096 rows</td><td>—</td><td><strong>refresh every 780 cyc</strong></td><td>15.6 µs avg interval at 50 MHz</td></tr>
+  </table>
+
+  <p class="note"><strong>Why the +1 cycle safety margin on tRCD and tRP?</strong> The datasheet minimums (20 ns) exactly equal one clock period at 50 MHz. Meeting timing with zero margin is asking for trouble — clock skew between the FPGA's output pin and the SDRAM's input pin, PCB trace delay (~150 ps/inch), and any clock jitter all eat into that margin. Adding one extra cycle gives 20 ns of slack against a 20 ns spec — bulletproof. The cost is ~3 extra cycles per random access (10 vs 7), but the alternative is silent data corruption when temperature or voltage drift the timing.</p>
+
+  <h3>Verilog timing constants</h3>
+  <pre><code><span class="cmt">// Timing constants @ 50 MHz, HY57V641620ET-7 worst case (-7)</span>
+<span class="kw">localparam</span> TRCD            = <span class="num">2</span>;    <span class="cmt">// 20 ns + 1 cyc safety</span>
+<span class="kw">localparam</span> TRP             = <span class="num">2</span>;    <span class="cmt">// 20 ns + 1 cyc safety</span>
+<span class="kw">localparam</span> TRAS            = <span class="num">3</span>;    <span class="cmt">// 42 ns / 20 ns → 3</span>
+<span class="kw">localparam</span> TRC             = <span class="num">4</span>;    <span class="cmt">// 63 ns / 20 ns → 4</span>
+<span class="kw">localparam</span> TRFC            = <span class="num">4</span>;    <span class="cmt">// same as TRC for this chip</span>
+<span class="kw">localparam</span> TMRD            = <span class="num">2</span>;    <span class="cmt">// 2 CLK per spec</span>
+<span class="kw">localparam</span> TDPL            = <span class="num">2</span>;    <span class="cmt">// write recovery, 2 CLK</span>
+<span class="kw">localparam</span> CAS_LATENCY     = <span class="num">2</span>;
+<span class="kw">localparam</span> REFRESH_INTERVAL= <span class="num">780</span>;  <span class="cmt">// 64 ms / 4096 rows / 20 ns</span>
+<span class="kw">localparam</span> INIT_WAIT_CYC   = <span class="num">10000</span>;<span class="cmt">// 200 µs power-up wait</span></code></pre>
+
+  <h3>Single random read — cycle by cycle (10 cycles total)</h3>
+  <div class="figure">
+    <svg viewBox="0 0 880 280" width="880" height="280" xmlns="http://www.w3.org/2000/svg">
+      <text x="20" y="30" class="lbl">cycle</text>
+      <text x="100" y="30" class="ttl">0</text>
+      <text x="160" y="30" class="ttl">1</text>
+      <text x="220" y="30" class="ttl">2</text>
+      <text x="280" y="30" class="ttl">3</text>
+      <text x="340" y="30" class="ttl">4</text>
+      <text x="400" y="30" class="ttl">5</text>
+      <text x="460" y="30" class="ttl">6</text>
+      <text x="520" y="30" class="ttl">7</text>
+      <text x="580" y="30" class="ttl">8</text>
+      <text x="640" y="30" class="ttl">9</text>
+      <text x="700" y="30" class="ttl">10</text>
+
+      <text x="20" y="65" class="lbl">state</text>
+      <rect class="box-warn"   x="80"  y="50" width="56" height="22" rx="3"/>
+      <rect class="box"        x="140" y="50" width="56" height="22" rx="3"/>
+      <rect class="box"        x="200" y="50" width="56" height="22" rx="3"/>
+      <rect class="box-warn"   x="260" y="50" width="56" height="22" rx="3"/>
+      <rect class="box"        x="320" y="50" width="56" height="22" rx="3"/>
+      <rect class="box-accent" x="380" y="50" width="56" height="22" rx="3"/>
+      <rect class="box-accent" x="440" y="50" width="56" height="22" rx="3"/>
+      <rect class="box-warn"   x="500" y="50" width="56" height="22" rx="3"/>
+      <rect class="box"        x="560" y="50" width="56" height="22" rx="3"/>
+      <rect class="box"        x="620" y="50" width="56" height="22" rx="3"/>
+      <rect class="box"        x="680" y="50" width="56" height="22" rx="3"/>
+      <text x="108" y="66" text-anchor="middle" class="lbl">ACT</text>
+      <text x="168" y="66" text-anchor="middle" class="lbl">tRCD</text>
+      <text x="228" y="66" text-anchor="middle" class="lbl">tRCD</text>
+      <text x="288" y="66" text-anchor="middle" class="lbl">RD</text>
+      <text x="348" y="66" text-anchor="middle" class="lbl">CL</text>
+      <text x="408" y="66" text-anchor="middle" class="lbl">D-lo</text>
+      <text x="468" y="66" text-anchor="middle" class="lbl">D-hi</text>
+      <text x="528" y="66" text-anchor="middle" class="lbl">PRE</text>
+      <text x="588" y="66" text-anchor="middle" class="lbl">tRP</text>
+      <text x="648" y="66" text-anchor="middle" class="lbl">tRP</text>
+      <text x="708" y="66" text-anchor="middle" class="lbl">IDLE</text>
+
+      <text x="20" y="105" class="lbl">cmd</text>
+      <text x="108" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">ACT</text>
+      <text x="168" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="228" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="288" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">RD</text>
+      <text x="348" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="408" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="468" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="528" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">PRE</text>
+      <text x="588" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="648" y="105" text-anchor="middle" class="lbl">NOP</text>
+
+      <text x="20" y="145" class="lbl">DQ</text>
+      <text x="408" y="145" text-anchor="middle" class="ttl" fill="#6ee7b7">[lo16]</text>
+      <text x="468" y="145" text-anchor="middle" class="ttl" fill="#6ee7b7">[hi16]</text>
+
+      <text x="20" y="185" class="lbl">rsp_valid</text>
+      <line x1="80"  y1="175" x2="468" y2="175" stroke="#5a6373" stroke-width="1.5"/>
+      <line x1="468" y1="175" x2="468" y2="155" stroke="#6ee7b7" stroke-width="1.5"/>
+      <line x1="468" y1="155" x2="528" y2="155" stroke="#6ee7b7" stroke-width="1.5"/>
+      <line x1="528" y1="155" x2="528" y2="175" stroke="#6ee7b7" stroke-width="1.5"/>
+      <line x1="528" y1="175" x2="780" y2="175" stroke="#5a6373" stroke-width="1.5"/>
+
+      <text x="20" y="225" class="lbl">CPU</text>
+      <text x="80" y="225" class="lbl">request →</text>
+      <text x="468" y="225" class="lbl" fill="#6ee7b7">← data ready</text>
+
+      <text x="20" y="260" class="lbl">≈ 10 cycles total per random word read (with +1 safety on tRCD/tRP)</text>
+    </svg>
+    <div class="caption">Figure 6 — Single 32-bit read transaction. Burst length 2 streams two 16-bit beats back-to-back on cycles 5 and 6 to assemble the full 32-bit word. Yellow boxes are command-issuing cycles; orange are tRCD/tRP/PRECHARGE waits; green are the data beats.</div>
+  </div>
+
+  <h3>Burst-of-4 read — for I-cache refill</h3>
+  <p>The chip natively supports burst length 4 (programmed in the mode register at init time). The cache miss handler issues <em>one</em> ACTIVE followed by <em>one</em> READ — the chip's internal column counter auto-increments and streams 8 consecutive 16-bit beats out the data bus (4 words × 2 beats per word). The controller packs them into 4 × 32-bit words and forwards them to the cache. Total ~14 cycles for 16 bytes — about <strong>3.5 cycles per word average</strong>, vs 10 cycles per word for individual random reads.</p>
+
+  <h3>Refresh policy</h3>
+  <p>A free-running counter increments every cycle. When it reaches 780 (= 15.6 µs at 50 MHz, half the chip's average refresh requirement of 64 ms / 4096 rows), a <code>refresh_pending</code> flag is set. The IDLE state checks this flag <em>before</em> accepting new requests, so refreshes always preempt new transactions. The 4-cycle REFRESH state (tRC = 63 ns) is short enough that pipeline stalls due to refresh are negligible — under 0.5% of cycles spent in refresh under load.</p>
+  <p>This works because we use <strong>close-page</strong> policy: every transaction ends in PRECHARGE, so when refresh fires no rows are open, no extra precharge is needed, and tRP doesn't accumulate.</p>
+
+  <h3>Why close-page?</h3>
+  <ul>
+    <li>Doom's heap accesses are mostly random — open-page hit rate is &lt; 5% in practice</li>
+    <li>Open-page bookkeeping needs a per-bank row tracker, conflict detection, refresh-aware close logic — adds ~80 lines of FSM and many edge cases</li>
+    <li>The win on the cases where it does help is one tRCD (1 cycle) per access — not worth the complexity</li>
+    <li>Simpler refresh handling: no rows ever open at refresh time</li>
+  </ul>
+
+  <h3>FSM states</h3>
+  <table>
+    <tr><th>State</th><th>Cycles</th><th>Action</th></tr>
+    <tr><td class="mono">INIT</td><td>~10000</td><td>200 µs power-up → PRECHARGE-ALL → 2× AUTO-REFRESH → LOAD-MODE (CL=2, burst-len=2 for single, 4 for cache refill)</td></tr>
+    <tr><td class="mono">IDLE</td><td>—</td><td>Check refresh_pending. Else accept new request.</td></tr>
+    <tr><td class="mono">ACTIVE</td><td>1</td><td>Issue ACTIVE with bank+row</td></tr>
+    <tr><td class="mono">ACT_WAIT</td><td>2</td><td>tRCD wait (1 cyc spec + 1 cyc safety)</td></tr>
+    <tr><td class="mono">READ</td><td>1</td><td>Issue READ with column, DQM low</td></tr>
+    <tr><td class="mono">READ_CL</td><td>2</td><td>CAS latency wait</td></tr>
+    <tr><td class="mono">READ_DATA</td><td>2</td><td>Capture two 16-bit beats into 32-bit reg, assert rsp_valid</td></tr>
+    <tr><td class="mono">WRITE</td><td>1</td><td>Issue WRITE with column + first data beat</td></tr>
+    <tr><td class="mono">WRITE_2</td><td>1</td><td>Second data beat</td></tr>
+    <tr><td class="mono">WRITE_END</td><td>2</td><td>tDPL (write recovery) wait</td></tr>
+    <tr><td class="mono">PRECHARGE</td><td>1</td><td>Issue PRECHARGE with A10=1 (all banks)</td></tr>
+    <tr><td class="mono">PRE_WAIT</td><td>2</td><td>tRP wait (1 cyc spec + 1 cyc safety)</td></tr>
+    <tr><td class="mono">REFRESH</td><td>4</td><td>Issue AUTO-REFRESH, wait tRC = 63 ns ≈ 4 cyc</td></tr>
+  </table>
+
+  <h3>Arbitration</h3>
+  <p>The SDRAM controller has one port. Two clients want it: the I-cache refill engine (read-only, always 4-word burst) and the D-side router (single word, read or write). The arbiter prioritises D-side because:</p>
+  <ul>
+    <li>D-side stalls block the entire pipeline (the MEM stage is the critical one)</li>
+    <li>I-cache misses only stall IF; the rest of the pipe drains and absorbs ~3–4 cycles for free</li>
+    <li>Without priority, an I-refill (10 cycles) followed by a D-load would freeze the pipe ~16 cycles</li>
+  </ul>
+  <p>No preemption — once a transaction starts it runs to completion. The arbiter is a 3-state FSM (~40 lines).</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="icache">
+  <h2><span class="num">09</span>Instruction cache</h2>
+  <p class="lede">4 KB direct-mapped, 16-byte lines, between the IF stage and SDRAM. Without it, every instruction fetch from SDRAM would cost 6 cycles — Doom would crawl.</p>
+
+  <h3>Geometry</h3>
+  <table>
+    <tr><th>Parameter</th><th>Value</th></tr>
+    <tr><td>Total data</td><td class="mono">4 KB</td></tr>
+    <tr><td>Line size</td><td class="mono">16 B (4 words = 1 SDRAM burst)</td></tr>
+    <tr><td>Associativity</td><td class="mono">direct-mapped</td></tr>
+    <tr><td>Number of lines</td><td class="mono">256</td></tr>
+    <tr><td>Replacement</td><td class="mono">none (each address has exactly one slot)</td></tr>
+    <tr><td>Write policy</td><td class="mono">read-only (no writes from CPU)</td></tr>
+  </table>
+
+  <h3>Address breakdown</h3>
+  <div class="figure">
+    <svg viewBox="0 0 720 180" width="720" height="180" xmlns="http://www.w3.org/2000/svg">
+      <rect class="box-accent" x="20"  y="40" width="280" height="50" rx="4"/>
+      <rect class="box-accent" x="300" y="40" width="200" height="50" rx="4"/>
+      <rect class="box-accent" x="500" y="40" width="100" height="50" rx="4"/>
+      <rect class="box-accent" x="600" y="40" width="100" height="50" rx="4"/>
+
+      <text x="160" y="70" text-anchor="middle" class="ttl">tag</text>
+      <text x="400" y="70" text-anchor="middle" class="ttl">index</text>
+      <text x="550" y="70" text-anchor="middle" class="ttl">word</text>
+      <text x="650" y="70" text-anchor="middle" class="ttl">byte</text>
+
+      <text x="160" y="105" text-anchor="middle" class="lbl">20 bits · [31:12]</text>
+      <text x="400" y="105" text-anchor="middle" class="lbl">8 bits · [11:4]</text>
+      <text x="550" y="105" text-anchor="middle" class="lbl">2 b · [3:2]</text>
+      <text x="650" y="105" text-anchor="middle" class="lbl">2 b · [1:0]</text>
+
+      <text x="160" y="135" text-anchor="middle" class="lbl">stored alongside the line</text>
+      <text x="400" y="135" text-anchor="middle" class="lbl">selects 1 of 256 lines</text>
+      <text x="550" y="135" text-anchor="middle" class="lbl">word in line</text>
+      <text x="650" y="135" text-anchor="middle" class="lbl">always 0</text>
+    </svg>
+    <div class="caption">Figure 7 — 32-bit address split for the I-cache.</div>
+  </div>
+
+  <h3>Hit path (1 cycle, no stall)</h3>
+  <ol>
+    <li>IF presents <code>addr</code> on cycle N</li>
+    <li>Cache reads <code>tag[idx]</code>, <code>data[idx]</code>, <code>valid[idx]</code> in parallel (BRAM port A)</li>
+    <li>End of cycle N: compare <code>tag[idx] == addr[31:12]</code> AND <code>valid[idx] == 1</code></li>
+    <li>If hit: select word <code>data[idx][addr[3:2]]</code>, drive it as <code>imem_data</code>, assert <code>imem_ready</code></li>
+  </ol>
+
+  <h3>Miss path (~10 cycles, IF stalls)</h3>
+  <ol>
+    <li>Hit signal is 0 → drop <code>imem_ready</code></li>
+    <li>Cache FSM issues SDRAM burst request: <code>addr = {addr[22:4], 4'b0000}</code>, <code>burst = 1</code></li>
+    <li>Wait through arbiter (0 cycles if D-side idle)</li>
+    <li>SDRAM controller takes ~12 cycles to deliver 4 words</li>
+    <li>Each word arriving is written into <code>data[idx][word_offset]</code> via BRAM port B</li>
+    <li>After 4th word: write <code>tag[idx]</code>, set <code>valid[idx]</code></li>
+    <li>Re-assert <code>imem_ready</code>, drive the originally requested word</li>
+    <li>CPU resumes</li>
+  </ol>
+
+  <h3>Why no D-cache?</h3>
+  <p>Adds significant complexity (write policy, dirty bits, coherency with I-cache, write buffer) for marginal Doom performance gain. The data working set is much larger than any cache we could fit, and access patterns are more random than code (so spatial locality is weaker). Better to spend the M9K blocks on a larger I-cache or save them for VGA palette / audio buffer.</p>
+
+  <h3>Coherency considerations</h3>
+  <p>The I-cache and D-side both touch SDRAM but never the same way during steady-state Doom:</p>
+  <ul>
+    <li>The bootloader (running from BRAM) writes Doom's code to SDRAM via D-side stores, then jumps to SDRAM. The I-cache hasn't fetched anything yet — valid bits are 0 — so the first I-fetch loads fresh data. <strong>No stale-line risk.</strong></li>
+    <li>Once Doom is running, code is read-only. Doom doesn't self-modify. The I-cache never sees a write through it.</li>
+    <li>The framebuffer in SDRAM is written by D-side stores; the VGA controller reads it independently (no CPU read of the framebuffer through the I-cache).</li>
+  </ul>
+  <p>If we ever wanted to JIT or hot-reload code, we'd add an explicit cache-flush MMIO register (<code>0x4000_0040</code> reserved). For now, no flush is needed.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="boot">
+  <h2><span class="num">10</span>Boot &amp; UART loader</h2>
+  <p class="lede">No JTAG memory loading, no bitstream rebuild. Send the program over serial, jump to it.</p>
+
+  <h3>Boot sequence</h3>
+  <ol>
+    <li>FPGA configured from flash on power-up. CPU held in reset, SDRAM controller starts its 200 µs INIT sequence.</li>
+    <li>SDRAM ready, CPU released from reset.</li>
+    <li>PC = <code>0x0000_0000</code> (boot ROM). The first 4 KB is the loader stub.</li>
+    <li>Loader prints a banner over UART: <code>"risc-doom loader v0.1\n"</code></li>
+    <li>Loader waits for a "start" magic byte (<code>0xAA</code>) on UART RX.</li>
+    <li>Reads a 4-byte little-endian length, then that many bytes of program data.</li>
+    <li>Streams them to SDRAM starting at <code>0x2000_0000</code>, computing a CRC-32 along the way.</li>
+    <li>Reads a trailing 4-byte CRC from the host. If mismatch, prints error and loops back to step 4.</li>
+    <li>If match, prints <code>"OK"</code> and jumps to <code>0x2000_0000</code>. Doom starts.</li>
+  </ol>
+
+  <h3>Loader memory budget</h3>
+  <p>The loader stub must fit in 4 KB (1024 instructions). Realistic budget:</p>
+  <table>
+    <tr><th>Function</th><th>Approx instructions</th></tr>
+    <tr><td>UART TX (printf-ish)</td><td class="mono">~80</td></tr>
+    <tr><td>UART RX with timeout</td><td class="mono">~40</td></tr>
+    <tr><td>CRC-32 (table-based)</td><td class="mono">~30 + 256-entry table = 1.25 KB</td></tr>
+    <tr><td>Frame protocol state machine</td><td class="mono">~120</td></tr>
+    <tr><td>Banner / messages</td><td class="mono">~50 bytes string data</td></tr>
+    <tr><td><strong>Total</strong></td><td class="mono"><strong>~1.5 KB — fits comfortably in 4 KB</strong></td></tr>
+  </table>
+
+  <h3>Host-side push tool</h3>
+  <p>A small Python script on the dev machine: opens the serial port, waits for the loader's banner, sends magic + length + data + CRC, waits for OK or error. Maybe 80 lines. Out of scope for the SDRAM milestone but mentioned here for completeness.</p>
+  <pre><code><span class="cmt"># push_program.py — host tool</span>
+$ <span class="kw">make</span>            <span class="cmt"># build doom.bin with riscv32-elf toolchain</span>
+$ <span class="kw">./push_program.py</span> doom.bin /dev/tty.usbserial
+   waiting for board...
+   loader v0.1 detected
+   sending 198432 bytes... done (CRC ok)
+   ✓ board responded OK in 1.7s</code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="doom">
+  <h2><span class="num">11</span>Doom considerations</h2>
+  <p class="lede">What does Doom actually need to run, and where will it hurt?</p>
+
+  <h3>Memory layout for doomgeneric on RV32IM</h3>
+  <table>
+    <tr><th>Segment</th><th>Region</th><th>Size</th><th>Notes</th></tr>
+    <tr><td>.text (code)</td><td>SDRAM 0x2000_0000+</td><td>~200 KB</td><td>RV32IM compiled, -Os</td></tr>
+    <tr><td>.rodata (string lit, tables)</td><td>SDRAM</td><td>~50 KB</td><td>Adjacent to .text</td></tr>
+    <tr><td>.data (init globals)</td><td>SDRAM</td><td>~30 KB</td><td>Loaded by loader</td></tr>
+    <tr><td>.bss (zero-init globals)</td><td>SDRAM</td><td>~80 KB</td><td>Cleared by crt0 stub</td></tr>
+    <tr><td>Z_Init heap (Doom alloc)</td><td>SDRAM</td><td>~6 MB</td><td>Configurable</td></tr>
+    <tr><td>WAD file (loaded into RAM)</td><td>SDRAM</td><td>~4 MB (shareware)</td><td>shareware doom1.wad</td></tr>
+    <tr><td>Framebuffer (320×200×8bpp)</td><td>SDRAM 0x205F_0000</td><td>64 KB</td><td>VGA reads, CPU writes</td></tr>
+    <tr><td>Stack</td><td>BRAM 0x0001_2000 ↓</td><td>8 KB</td><td>Grows down</td></tr>
+  </table>
+
+  <p>Total SDRAM use: ~10–11 MB. Comfortably under 32 MB. Heap and WAD are the dominant consumers.</p>
+
+  <h3>Where Doom will hurt — performance pain points</h3>
+  <ul>
+    <li><strong>Software rasterizer.</strong> Doom's column renderer touches the framebuffer (in SDRAM) for every pixel. Each store is uncached, so it's a 5-cycle stall. 320×200 = 64000 pixels × 5 cycles ≈ 320k cycles = 6.4 ms per frame just on framebuffer writes — that's only 156 fps theoretical, before any actual rendering. With overdraw, texture reads, and the column setup overhead, expect ~15–25 fps. Playable.</li>
+    <li><strong>WAD lookups.</strong> Doom does <code>W_GetNumForName()</code> a lot. Each lookup walks a directory in SDRAM. Random reads → uncached → 5–6 cycle stalls. Hot lookups can be cached in BRAM by the Doom port if it becomes a problem.</li>
+    <li><strong>Software divider.</strong> Doom uses lots of fixed-point math with division (perspective correction). Until we replace the combinational divider with a multi-cycle iterative one, this is broken on FPGA. The current implementation is simulation-only.</li>
+    <li><strong>Sound mixing.</strong> 11 kHz × 16-bit stereo = ~22 kB/s out the I²S DAC. The mixer runs in software per audio frame; needs to fit in budget alongside rendering.</li>
+  </ul>
+
+  <h3>Where Doom is fine — wins from the design</h3>
+  <ul>
+    <li><strong>Code execution speed.</strong> With 95%+ I-cache hit rate, the inner rendering loops run at near-50-MIPS. The 5% misses cost 10 cycles each, averaging out to ~45 effective MIPS.</li>
+    <li><strong>Stack accesses.</strong> Function call/return uses the stack in BRAM at 0 cycles. No cost for the call ABI.</li>
+    <li><strong>Branch prediction.</strong> Predict-not-taken with 2-cycle penalty is fine — Doom has lots of straight-line code in the rendering loops.</li>
+    <li><strong>Hardware multiply.</strong> MUL inferred to DSP blocks (1 cycle), so fixed-point multiplies are free. Only divide is the problem.</li>
+  </ul>
+
+  <h3>Toolchain plan</h3>
+  <pre><code><span class="cmt"># Cross-compile doomgeneric for RV32IM (no F, no D, no compressed)</span>
+riscv32-unknown-elf-gcc -march=rv32im -mabi=ilp32 \
+  -Os -ffreestanding -nostdlib \
+  -T linker.ld crt0.S \
+  doomgeneric/*.c i_riscdoom.c -o doom.elf
+
+riscv32-unknown-elf-objcopy -O binary doom.elf doom.bin
+./push_program.py doom.bin /dev/tty.usbserial</code></pre>
+  <p>The <code>i_riscdoom.c</code> file is the platform shim — it implements <code>DG_DrawFrame</code>, <code>DG_GetTicksMs</code>, <code>DG_GetKey</code>, etc., in terms of the MMIO peripherals (framebuffer write, timer read, GPIO read for SNES buttons).</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="perf">
+  <h2><span class="num">12</span>Performance budget</h2>
+  <p class="lede">Rough numbers for "is this going to work."</p>
+
+  <table>
+    <tr><th>Operation</th><th>Cycles</th><th>Comment</th></tr>
+    <tr><td>RV32IM ALU op</td><td class="mono">1</td><td>Single cycle, no stall</td></tr>
+    <tr><td>MUL</td><td class="mono">1</td><td>DSP block, single cycle</td></tr>
+    <tr><td>DIV</td><td class="mono">~32</td><td>After multi-cycle divider replacement</td></tr>
+    <tr><td>Branch (not taken)</td><td class="mono">1</td><td>Predict-not-taken correct</td></tr>
+    <tr><td>Branch (taken)</td><td class="mono">3</td><td>1 + 2-bubble flush</td></tr>
+    <tr><td>Load (BRAM)</td><td class="mono">1</td><td>Async BRAM, no stall</td></tr>
+    <tr><td>Load (SDRAM, uncached)</td><td class="mono">~10</td><td>Single random read with safety margins</td></tr>
+    <tr><td>Load (MMIO)</td><td class="mono">1</td><td>Async, no stall</td></tr>
+    <tr><td>Store (BRAM)</td><td class="mono">1</td><td>—</td></tr>
+    <tr><td>Store (SDRAM, uncached)</td><td class="mono">~10</td><td>Single random write</td></tr>
+    <tr><td>I-fetch (BRAM)</td><td class="mono">1</td><td>Bootloader region</td></tr>
+    <tr><td>I-fetch (I-cache hit)</td><td class="mono">1</td><td>Steady state Doom code</td></tr>
+    <tr><td>I-fetch (I-cache miss)</td><td class="mono">~14</td><td>~5% of fetches; burst-of-4 amortises across line</td></tr>
+    <tr><td>Load-use stall</td><td class="mono">+1</td><td>Bubble inserted</td></tr>
+  </table>
+
+  <h3>Estimated effective MIPS for Doom code</h3>
+  <pre><code>Assume:
+  - 95% I-cache hit rate         → I-fetch avg: 0.95×1 + 0.05×14   = <span class="num">1.65</span> cyc
+  - 60% loads/stores hit BRAM    → memory avg: 0.6×1 + 0.4×10      = <span class="num">4.6</span>  cyc
+  - 10% of insns are mem ops     → mem contribution: 0.1×4.6        = <span class="num">0.46</span> cyc
+  - 1% are taken branches        → branch contrib: 0.01×3            = <span class="num">0.03</span> cyc
+  - Pipeline base CPI             = <span class="num">1.0</span>
+
+CPI ≈ 1.0 + 0.65 (icache miss penalty) + 0.46 (sdram loads) + 0.03 = <span class="num">~2.14</span>
+At 50 MHz that's <span class="num">~23 MIPS</span> effective for Doom code.</code></pre>
+
+  <p>For reference: a 486DX2-66 — the original Doom target — was about 20–25 effective MIPS. We're right in that range. The +1 cycle safety margins on tRCD/tRP cost us about 5 MIPS off the no-margin estimate (~28 MIPS) but buy us a controller that won't silently corrupt memory under temperature drift.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="testing">
+  <h2><span class="num">13</span>Build &amp; test flow</h2>
+
+  <h3>Toolchain</h3>
+  <table>
+    <tr><th>Tool</th><th>Purpose</th><th>Install</th></tr>
+    <tr><td class="mono">iverilog</td><td>RTL simulation</td><td><code>brew install icarus-verilog</code></td></tr>
+    <tr><td class="mono">vvp</td><td>iverilog runtime</td><td>(included with iverilog)</td></tr>
+    <tr><td class="mono">gtkwave</td><td>VCD waveform viewer</td><td><code>brew install --cask gtkwave</code></td></tr>
+    <tr><td class="mono">verilator</td><td>Aggressive linting</td><td><code>brew install verilator</code></td></tr>
+    <tr><td class="mono">Quartus Prime Lite</td><td>Synthesis for Cyclone IV</td><td>Intel website (free)</td></tr>
+    <tr><td class="mono">riscv32-unknown-elf-gcc</td><td>Cross-compiler for software</td><td><code>brew install riscv-gnu-toolchain</code></td></tr>
+  </table>
+
+  <h3>Make targets</h3>
+  <table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td class="mono">make sim</td><td>Build &amp; run all simulations (ALU + CPU + suite + bytelane)</td></tr>
+    <tr><td class="mono">make sim_alu</td><td>ALU unit test only</td></tr>
+    <tr><td class="mono">make sim_cpu</td><td>CPU smoke test only</td></tr>
+    <tr><td class="mono">make sim_suite</td><td>48-test RV32IM instruction suite</td></tr>
+    <tr><td class="mono">make -C sim bytelane</td><td>13-test sub-word load coverage</td></tr>
+    <tr><td class="mono">make -C sim wave_cpu</td><td>Run CPU + open GTKWave</td></tr>
+    <tr><td class="mono">make lint</td><td>Verilator lint pass</td></tr>
+    <tr><td class="mono">make syn</td><td>Quartus full compile</td></tr>
+    <tr><td class="mono">make pgm</td><td>Program FPGA via USB Blaster</td></tr>
+    <tr><td class="mono">make clean</td><td>Remove all build artefacts</td></tr>
+  </table>
+
+  <h3>Test coverage today</h3>
+  <table>
+    <tr><th>Suite</th><th>Tests</th><th>Status</th></tr>
+    <tr><td>tb_alu.v</td><td>~30 ALU op patterns</td><td>pass</td></tr>
+    <tr><td>tb_cpu.v</td><td>Smoke test (ADDI/MUL/ECALL)</td><td>pass</td></tr>
+    <tr><td>tb_rv32im_suite.v</td><td>48 instruction tests</td><td>48 / 48 pass</td></tr>
+    <tr><td>tb_bytelane.v</td><td>13 sub-word loads (LB/LBU/LH/LHU at all offsets)</td><td>13 / 13 pass</td></tr>
+  </table>
+
+  <h3>Tests planned for the SDRAM milestone</h3>
+  <ul>
+    <li><code>tb_sdram_model.v</code> — HY57V641620 behavioural model with timing assertions</li>
+    <li><code>tb_sdram_ctrl.v</code> — controller in isolation (single read, write, burst, refresh)</li>
+    <li><code>tb_icache.v</code> — cache in isolation against a mock SDRAM</li>
+    <li><code>tb_arbiter.v</code> — D-priority arbitration cases</li>
+    <li><code>tb_top_sdram.v</code> — full integration: CPU runs a program that walks 1 MB of SDRAM, computes a checksum, exits with pass/fail. Runs ≥10 ms simulated time so refresh fires multiple times.</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="decisions">
+  <h2><span class="num">14</span>Design decisions</h2>
+  <p class="lede">A summary of the choices that drove the architecture, and the alternatives we explicitly rejected.</p>
+
+  <table>
+    <tr><th>Decision</th><th>Chosen</th><th>Rejected alternative</th><th>Why</th></tr>
+    <tr><td>CPU pipeline depth</td><td>5 stages</td><td>2 stages (smaller)</td><td>Textbook target, easier to reason about, real-world IPC</td></tr>
+    <tr><td>Branch prediction</td><td>Predict-not-taken</td><td>BTB / 2-bit history</td><td>Simpler, ~2 cycle penalty acceptable, no BRAM cost</td></tr>
+    <tr><td>RV32M divider</td><td>Multi-cycle iterative (planned)</td><td>Combinational</td><td>Combinational won't meet timing on Cyclone IV</td></tr>
+    <tr><td>SDRAM clock domain</td><td>Single 50 MHz with CPU</td><td>Async 100 MHz</td><td>No FIFOs, no CDC, plenty fast</td></tr>
+    <tr><td>SDRAM page policy</td><td>Close-page</td><td>Open-page tracker</td><td>Random heap access, complexity not worth ~5% gain</td></tr>
+    <tr><td>I-cache size</td><td>4 KB</td><td>2 KB / 8 KB</td><td>Sweet spot for code size vs M9K budget</td></tr>
+    <tr><td>I-cache associativity</td><td>Direct-mapped</td><td>2-way set associative</td><td>No replacement logic, single-cycle hit, conflict miss rate acceptable</td></tr>
+    <tr><td>D-cache</td><td>None</td><td>Write-back D-cache</td><td>Doom data working set is huge, no benefit, M9K too scarce</td></tr>
+    <tr><td>Boot model</td><td>UART loader stub</td><td>JTAG SDRAM load / .mif baked in</td><td>Fast iteration loop, no Quartus rebuild, no OS-specific JTAG flow</td></tr>
+    <tr><td>Boot ROM size</td><td>4 KB</td><td>16 KB (original plan)</td><td>M9K budget — 16 KB doesn't fit</td></tr>
+    <tr><td>Data BRAM size</td><td>8 KB</td><td>64 KB (original plan)</td><td>M9K budget — heap goes in SDRAM instead</td></tr>
+    <tr><td>FENCE handling</td><td>Decoded as NOP</td><td>Real memory barrier</td><td>Single-core, no DMA → nothing to order</td></tr>
+    <tr><td>Exception handling</td><td>ECALL only, no CSRs</td><td>Full mtvec / mcause / mstatus</td><td>Doom doesn't need traps; ECALL is just our exit-to-host signal</td></tr>
+    <tr><td>Atomics (A)</td><td>Not implemented</td><td>RV32IMA</td><td>Single-core, no concurrency primitives needed</td></tr>
+    <tr><td>Float (F/D)</td><td>Not implemented</td><td>RV32IMF</td><td>Doom uses fixed-point math, no FPU needed</td></tr>
+    <tr><td>Compressed (C)</td><td>Not implemented</td><td>RV32IMC</td><td>Saves code size, but adds decode complexity for marginal SDRAM/cache savings</td></tr>
+  </table>
+</section>
+
+<hr>
+
+<p style="text-align: center; color: var(--muted); font-size: 12px;">
+  risc-doom · architecture v0.2 · 2026-04-08
+</p>
+
+</main>
+</div>
+
+</body>
+</html>
