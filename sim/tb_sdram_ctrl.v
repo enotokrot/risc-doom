@@ -80,7 +80,7 @@ module tb_sdram_ctrl;
     // ---- Test infrastructure ----
     integer pass_count = 0;
     integer fail_count = 0;
-    integer total_tests = 9;
+    integer total_tests = 10;
 
     task check(input [255:0] name, input condition);
     begin
@@ -212,6 +212,69 @@ module tb_sdram_ctrl;
         repeat (5000) @(posedge clk);
         check("5000 cycles with refresh OK", 1'b1);
 
+        // ===== Test 10: 100-op random write/read stress =====
+        $display("\n--- Test 10: 100-op random stress ---");
+        begin : stress_block
+            reg [31:0] golden [0:127];
+            reg [22:0] addrs  [0:127];
+            integer addr_count;
+            integer t, idx;
+            reg [22:0] saddr;
+            reg [31:0] sdata;
+            reg        stress_ok;
+
+            addr_count = 0;
+            stress_ok  = 1;
+
+            for (t = 0; t < 100; t = t + 1) begin
+                if (t % 2 == 0) begin
+                    // --- Write random address/data ---
+                    saddr = $random & 23'h7FFFFE;
+                    sdata = $random;
+
+                    @(posedge clk);
+                    req_valid <= 1;
+                    req_we    <= 1;
+                    req_burst <= 0;
+                    req_addr  <= saddr;
+                    req_wdata <= sdata;
+                    req_be    <= 4'hF;
+                    @(posedge clk);
+                    while (!req_ready) @(posedge clk);
+                    req_valid <= 0;
+
+                    repeat (15) @(posedge clk);
+
+                    golden[addr_count] = sdata;
+                    addrs[addr_count]  = saddr;
+                    addr_count = addr_count + 1;
+                end else if (addr_count > 0) begin
+                    // --- Read back a random previously-written address ---
+                    idx = ($random & 32'h7FFFFFFF) % addr_count;
+
+                    @(posedge clk);
+                    req_valid <= 1;
+                    req_we    <= 0;
+                    req_burst <= 0;
+                    req_addr  <= addrs[idx];
+                    @(posedge clk);
+                    while (!req_ready) @(posedge clk);
+                    req_valid <= 0;
+
+                    while (!rsp_valid) @(posedge clk);
+                    if (rsp_data !== golden[idx]) begin
+                        $display("  FAIL: stress t=%0d read addr=%h exp=%h got=%h",
+                                 t, addrs[idx], golden[idx], rsp_data);
+                        stress_ok = 0;
+                    end
+
+                    repeat (5) @(posedge clk);
+                end
+            end
+
+            check("stress 100 ops", stress_ok);
+        end
+
         // ---- Summary ----
         $display("\n==============================");
         $display("  %0d / %0d tests passed", pass_count, total_tests);
@@ -226,8 +289,8 @@ module tb_sdram_ctrl;
 
     // Timeout watchdog
     initial begin
-        #2_000_000;
-        $display("TIMEOUT: simulation exceeded 2 ms");
+        #10_000_000;
+        $display("TIMEOUT: simulation exceeded 10 ms");
         $finish;
     end
 
