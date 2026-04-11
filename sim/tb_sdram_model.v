@@ -139,7 +139,7 @@ module tb_sdram_model;
             $display("FAIL bank_active[0] = %0d, expected 1", dut.bank_active[0]);
         end
 
-        // Wait a few cycles then precharge
+        // Satisfy tRAS (3 cycles) — we already consumed 1 from act + 1 wait
         @(posedge clk);
         @(posedge clk);
 
@@ -153,13 +153,28 @@ module tb_sdram_model;
             $display("FAIL bank_active[0] = %0d, expected 0", dut.bank_active[0]);
         end
 
-        // --- Summary --------------------------------------------------------
+        // --- Summary (before violation test) --------------------------------
         $display("--------------------------------------------------");
         if (fail_count == 0)
-            $display("=== ALL %0d TESTS PASSED ===", pass_count);
+            $display("=== %0d/%0d tests passed (pre-violation) ===", pass_count, pass_count);
         else
             $display("*** %0d PASSED, %0d FAILED ***", pass_count, fail_count);
 
+        // --- Deliberate timing violation test --------------------------------
+        // ACT bank 0 row 1, then PRE after only 1 cycle (needs 3 for tRAS).
+        $display("");
+        $display("--- Deliberate tRAS violation test (expect FATAL below) ---");
+
+        // ACT bank 0, row 1
+        act(2'd0, 12'd1);
+        // Only 1 cycle elapsed (from act's posedge). tRAS requires 3.
+        // PRE immediately — should trigger tRAS FATAL
+        pre(2'd0, 1'b0);
+
+        // If we reach here, the model failed to detect the violation
+        #100;
+        $display("FAIL: timing violation was NOT detected!");
+        fail_count = fail_count + 1;
         $finish;
     end
 
