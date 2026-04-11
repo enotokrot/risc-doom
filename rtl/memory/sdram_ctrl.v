@@ -191,7 +191,9 @@ module sdram_ctrl (
                 sdram_dqm = 2'b00;
                 rsp_data  = {sdram_dq, read_lo};
                 rsp_valid = 1'b1;
-                rsp_last  = 1'b1;
+                // rsp_last if single-word or last of burst
+                if (!latched_burst || burst_cnt == 2'd3)
+                    rsp_last = 1'b1;
             end
 
             // ----- Write: drive low halfword -----
@@ -302,7 +304,7 @@ module sdram_ctrl (
                     if (req_valid && init_done) begin
                         // Latch request
                         latched_we    <= req_we;
-                        latched_burst <= 0;
+                        latched_burst <= req_burst;
                         latched_bank  <= req_addr[22:21];
                         latched_row   <= req_addr[20:9];
                         latched_col   <= req_addr[8:1];
@@ -349,7 +351,13 @@ module sdram_ctrl (
                 end
 
                 S_READ_D1: begin
-                    state <= S_PRE;
+                    if (latched_burst && burst_cnt < 2'd3) begin
+                        burst_cnt   <= burst_cnt + 1;
+                        latched_col <= latched_col + 2;
+                        state       <= S_READ;
+                    end else begin
+                        state <= S_PRE;
+                    end
                 end
 
                 // ----- WRITE path -----

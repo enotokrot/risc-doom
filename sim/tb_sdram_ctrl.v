@@ -80,7 +80,7 @@ module tb_sdram_ctrl;
     // ---- Test infrastructure ----
     integer pass_count = 0;
     integer fail_count = 0;
-    integer total_tests = 4;
+    integer total_tests = 8;
 
     task check(input [255:0] name, input condition);
     begin
@@ -168,6 +168,42 @@ module tb_sdram_ctrl;
 
         while (!rsp_valid) @(posedge clk);
         check("write/read-back = CAFEBABE", rsp_data === 32'hCAFEBABE);
+
+        repeat (20) @(posedge clk);
+
+        // ===== Tests 5-8: 4-word burst read =====
+        model.mem[2][0 * 256 + 0] = 16'h1111;
+        model.mem[2][0 * 256 + 1] = 16'h2222;
+        model.mem[2][0 * 256 + 2] = 16'h3333;
+        model.mem[2][0 * 256 + 3] = 16'h4444;
+        model.mem[2][0 * 256 + 4] = 16'h5555;
+        model.mem[2][0 * 256 + 5] = 16'h6666;
+        model.mem[2][0 * 256 + 6] = 16'h7777;
+        model.mem[2][0 * 256 + 7] = 16'h8888;
+
+        $display("\n--- Tests 5-8: 4-word burst read ---");
+        @(posedge clk);
+        req_valid <= 1;
+        req_we    <= 0;
+        req_burst <= 1;
+        req_addr  <= make_addr(2'd2, 12'd0, 8'd0);
+        @(posedge clk);
+        while (!req_ready) @(posedge clk);
+        req_valid <= 0;
+
+        burst_word_cnt = 0;
+        while (burst_word_cnt < 4) begin
+            @(posedge clk);
+            if (rsp_valid) begin
+                burst_words[burst_word_cnt] = rsp_data;
+                burst_word_cnt = burst_word_cnt + 1;
+            end
+        end
+
+        check("burst word 0 = 22221111", burst_words[0] === 32'h22221111);
+        check("burst word 1 = 44443333", burst_words[1] === 32'h44443333);
+        check("burst word 2 = 66665555", burst_words[2] === 32'h66665555);
+        check("burst word 3 = 88887777", burst_words[3] === 32'h88887777);
 
         repeat (20) @(posedge clk);
 
