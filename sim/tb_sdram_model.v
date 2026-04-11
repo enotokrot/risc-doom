@@ -54,7 +54,7 @@ module tb_sdram_model;
     integer fail_count = 0;
 
     initial begin
-        $dumpfile("sim/tb_sdram_model.vcd");
+        $dumpfile("tb_sdram_model.vcd");
         $dumpvars(0, tb_sdram_model);
     end
 

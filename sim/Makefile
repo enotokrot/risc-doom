@@ -7,6 +7,7 @@
 # =============================================================================
 
 RTL     := ../rtl/core
+MEM     := ../rtl/memory
 IVFLAGS := -g2012 -Wall -D SIMULATION -I$(RTL)
 
 # Core source files (order matters for dependency-free compile)
@@ -16,7 +17,7 @@ CORE_SRC := $(RTL)/rv32im_alu.v    \
             $(RTL)/rv32im_hazard.v  \
             $(RTL)/rv32im_cpu.v
 
-.PHONY: all alu cpu lint wave_alu wave_cpu clean help
+.PHONY: all alu cpu bytelane sdram_model sdram_ctrl arbiter lint wave_alu wave_cpu wave_bytelane clean help
 
 # ------------------------------------------------------------------
 #  Full RV32IM instruction test suite (48 tests)
@@ -34,7 +35,7 @@ wave_suite: tb_suite
 # ------------------------------------------------------------------
 #  Default: run all tests
 # ------------------------------------------------------------------
-all: alu cpu suite
+all: alu cpu suite bytelane sdram_model
 
 # ------------------------------------------------------------------
 #  ALU unit test
@@ -60,6 +61,49 @@ run_cpu: tb_cpu
 
 tb_cpu: tb_cpu.v $(CORE_SRC)
 	iverilog $(IVFLAGS) -o tb_cpu $(CORE_SRC) tb_cpu.v
+
+# ------------------------------------------------------------------
+#  Byte-lane load test (sub-word loads at all offsets)
+# ------------------------------------------------------------------
+bytelane: tb_bytelane
+	@echo "--- Running byte-lane load test (13 tests) ---"
+	vvp tb_bytelane
+
+tb_bytelane: tb_bytelane.v $(CORE_SRC)
+	iverilog $(IVFLAGS) -o tb_bytelane $(CORE_SRC) tb_bytelane.v
+
+wave_bytelane: tb_bytelane
+	vvp tb_bytelane && gtkwave tb_bytelane.vcd &
+
+# ------------------------------------------------------------------
+#  SDRAM behavioural model unit test
+# ------------------------------------------------------------------
+sdram_model: tb_sdram_model
+	@echo "--- Running SDRAM model test ---"
+	vvp tb_sdram_model
+
+tb_sdram_model: tb_sdram_model.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_sdram_model $(MEM)/sdram_model.v tb_sdram_model.v
+
+# ------------------------------------------------------------------
+#  SDRAM controller test (requires model)
+# ------------------------------------------------------------------
+sdram_ctrl: tb_sdram_ctrl
+	@echo "--- Running SDRAM controller test ---"
+	vvp tb_sdram_ctrl
+
+tb_sdram_ctrl: tb_sdram_ctrl.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_sdram_ctrl $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_sdram_ctrl.v
+
+# ------------------------------------------------------------------
+#  SDRAM arbiter test
+# ------------------------------------------------------------------
+arbiter: tb_arbiter
+	@echo "--- Running SDRAM arbiter test ---"
+	vvp tb_arbiter
+
+tb_arbiter: tb_arbiter.v $(MEM)/sdram_arbiter.v
+	iverilog $(IVFLAGS) -o tb_arbiter $(MEM)/sdram_arbiter.v tb_arbiter.v
 
 # ------------------------------------------------------------------
 #  Waveform viewers (opens GTKWave)
@@ -89,7 +133,9 @@ lint:
 #  Clean
 # ------------------------------------------------------------------
 clean:
-	rm -f tb_alu tb_cpu tb_alu.vcd tb_cpu.vcd
+	rm -f tb_alu tb_cpu tb_suite tb_bytelane tb_sdram_model tb_sdram_ctrl tb_arbiter \
+	     tb_alu.vcd tb_cpu.vcd tb_suite.vcd tb_bytelane.vcd \
+	     tb_sdram_model.vcd tb_sdram_ctrl.vcd tb_arbiter.vcd
 
 # ------------------------------------------------------------------
 #  Help
