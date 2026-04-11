@@ -65,11 +65,73 @@ module sdram_model (
     always @(posedge clk) cycle_counter <= cycle_counter + 1;
 
     // -------------------------------------------------------------------------
-    //  DQ tristate control
+    //  Memory storage — 4 banks x 1M words (4096 rows x 256 cols)
     // -------------------------------------------------------------------------
-    reg        dq_out_en = 0;
+    reg [15:0] mem [0:3][0:1048575];
+
+    // -------------------------------------------------------------------------
+    //  Write burst tracking
+    // -------------------------------------------------------------------------
+    reg [2:0]  write_beats_left = 0;
+    reg [1:0]  write_bank       = 0;
+    reg [7:0]  write_col        = 0;
+    reg [11:0] write_row        = 0;
+
+    // -------------------------------------------------------------------------
+    //  Read pipeline (CL=2, BL=4)
+    //  Uses a countdown + burst counter approach to avoid shift-register races.
+    // -------------------------------------------------------------------------
+    reg [2:0]  read_delay     = 0;    // CL countdown (loaded with CL value)
+    reg [2:0]  read_burst_left = 0;   // beats remaining in current burst
+    reg [1:0]  read_bank      = 0;
+    reg [11:0] read_row       = 0;
+    reg [7:0]  read_col       = 0;
+
+    // -------------------------------------------------------------------------
+    //  DQ tristate control — driven from read burst output
+    // -------------------------------------------------------------------------
     reg [15:0] dq_out    = 0;
+    reg        dq_out_en = 0;
     assign dq = dq_out_en ? dq_out : 16'hzzzz;
+
+    // -------------------------------------------------------------------------
+    //  Read pipeline: CL countdown then burst output
+    // -------------------------------------------------------------------------
+    always @(posedge clk) begin
+        if (read_delay > 1) begin
+            // Still counting down CAS latency
+            read_delay <= read_delay - 1;
+            dq_out_en  <= 0;
+        end else if (read_delay == 1) begin
+            // CL expired — start outputting burst data
+            read_delay     <= 0;
+            dq_out         <= mem[read_bank][read_row * 256 + read_col];
+            dq_out_en      <= 1;
+            read_col       <= read_col + 1;
+            read_burst_left <= read_burst_left - 1;
+        end else if (read_burst_left > 0) begin
+            // Continuing burst output
+            dq_out         <= mem[read_bank][read_row * 256 + read_col];
+            dq_out_en      <= 1;
+            read_col       <= read_col + 1;
+            read_burst_left <= read_burst_left - 1;
+        end else begin
+            dq_out_en <= 0;
+        end
+    end
+
+    // -------------------------------------------------------------------------
+    //  Write burst continuation (captures DQ on subsequent beats)
+    // -------------------------------------------------------------------------
+    always @(posedge clk) begin
+        if (write_beats_left > 0) begin
+            mem[write_bank][write_row * 256 + write_col] <= dq;
+            $display("%0t SDRAM: WRITE-BURST bank=%0d  row=%0d  col=%0d  data=%04h",
+                     $time, write_bank, write_row, write_col, dq);
+            write_col        <= write_col + 1;
+            write_beats_left <= write_beats_left - 1;
+        end
+    end
 
     // -------------------------------------------------------------------------
     //  Command decode — on every rising clk when CKE is high
@@ -116,6 +178,12 @@ module sdram_model (
                                  ba, cycle_counter, last_active[ba]);
                         $finish;
                     end
+                    // Load read pipeline: CL=2, BL=4
+                    read_delay      <= 2;     // CAS latency
+                    read_burst_left <= 4;     // burst length
+                    read_bank       <= ba;
+                    read_row        <= bank_row[ba];
+                    read_col        <= addr[7:0];
                     $display("%0t SDRAM: READ       bank=%0d  col=%0d  A10=%0b",
                              $time, ba, addr[9:0], addr[10]);
                 end
@@ -130,9 +198,16 @@ module sdram_model (
                                  ba, cycle_counter, last_active[ba]);
                         $finish;
                     end
-                    last_write[ba] = cycle_counter;
-                    $display("%0t SDRAM: WRITE      bank=%0d  col=%0d  A10=%0b",
-                             $time, ba, addr[9:0], addr[10]);
+                    // First beat: write immediately
+                    mem[ba][bank_row[ba] * 256 + addr[7:0]] <= dq;
+                    // Set up burst for remaining 3 beats
+                    write_beats_left <= 3;
+                    write_bank       <= ba;
+                    write_row        <= bank_row[ba];
+                    write_col        <= addr[7:0] + 1;
+                    last_write[ba]    = cycle_counter;
+                    $display("%0t SDRAM: WRITE      bank=%0d  col=%0d  A10=%0b  data=%04h",
+                             $time, ba, addr[9:0], addr[10], dq);
                 end
 
                 4'b0010: begin : precharge_block // PRECHARGE
@@ -195,6 +270,9 @@ module sdram_model (
                 end
 
                 4'b0110: begin // BURST TERMINATE
+                    read_delay       <= 0;
+                    read_burst_left  <= 0;
+                    write_beats_left <= 0;
                     $display("%0t SDRAM: BURST-TERM", $time);
                 end
 
