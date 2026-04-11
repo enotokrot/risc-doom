@@ -159,9 +159,44 @@ module sdram_ctrl (
                 issue_cmd(CMD_LMR, 2'b00, MODE_REG);
             end
 
-            // ----- Idle: accept requests -----
+            // ----- Idle: accept read requests -----
             S_IDLE: begin
-                // Request acceptance will be added in later commits
+                if (req_valid && init_done && !req_we)
+                    req_ready = req_valid;
+            end
+
+            // ----- Active (row open) -----
+            S_ACTIVE: begin
+                issue_cmd(CMD_ACTIVE, latched_bank, {1'b0, latched_row});
+            end
+
+            // ----- Read command -----
+            S_READ: begin
+                issue_cmd(CMD_READ, latched_bank, {5'b0, latched_col});
+                sdram_dqm = 2'b00;
+            end
+
+            // ----- CL wait: keep DQM unmasked -----
+            S_READ_CL: begin
+                sdram_dqm = 2'b00;
+            end
+
+            // ----- Capture first beat -----
+            S_READ_D0: begin
+                sdram_dqm = 2'b00;
+            end
+
+            // ----- Capture second beat, output word -----
+            S_READ_D1: begin
+                sdram_dqm = 2'b00;
+                rsp_data  = {sdram_dq, read_lo};
+                rsp_valid = 1'b1;
+                rsp_last  = 1'b1;
+            end
+
+            // ----- Precharge -----
+            S_PRE: begin
+                issue_cmd(CMD_PRECHARGE, latched_bank, 13'h0);
             end
 
             default: ;
@@ -247,9 +282,66 @@ module sdram_ctrl (
                     end
                 end
 
-                // ----- IDLE (placeholder) -----
+                // ----- IDLE -----
                 S_IDLE: begin
-                    // Will be extended in later commits
+                    if (req_valid && init_done && !req_we) begin
+                        // Latch read request
+                        latched_we    <= 0;
+                        latched_burst <= 0;
+                        latched_bank  <= req_addr[22:21];
+                        latched_row   <= req_addr[20:9];
+                        latched_col   <= req_addr[8:1];
+                        burst_cnt     <= 0;
+                        state         <= S_ACTIVE;
+                    end
+                end
+
+                // ----- ACTIVE -> wait tRCD -----
+                S_ACTIVE: begin
+                    state <= S_ACT_WAIT;
+                    timer <= TRCD - 1;
+                end
+
+                S_ACT_WAIT: begin
+                    if (timer == 0)
+                        state <= S_READ;
+                    else
+                        timer <= timer - 1;
+                end
+
+                // ----- READ path -----
+                S_READ: begin
+                    state <= S_READ_CL;
+                    timer <= CAS_LAT - 1;
+                end
+
+                S_READ_CL: begin
+                    if (timer == 0)
+                        state <= S_READ_D0;
+                    else
+                        timer <= timer - 1;
+                end
+
+                S_READ_D0: begin
+                    read_lo <= sdram_dq;
+                    state   <= S_READ_D1;
+                end
+
+                S_READ_D1: begin
+                    state <= S_PRE;
+                end
+
+                // ----- PRECHARGE -> wait tRP -----
+                S_PRE: begin
+                    state <= S_PRE_WAIT;
+                    timer <= TRP - 1;
+                end
+
+                S_PRE_WAIT: begin
+                    if (timer == 0)
+                        state <= S_IDLE;
+                    else
+                        timer <= timer - 1;
                 end
 
                 default: state <= S_IDLE;

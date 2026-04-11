@@ -80,7 +80,7 @@ module tb_sdram_ctrl;
     // ---- Test infrastructure ----
     integer pass_count = 0;
     integer fail_count = 0;
-    integer total_tests = 1;
+    integer total_tests = 3;
 
     task check(input [255:0] name, input condition);
     begin
@@ -118,6 +118,27 @@ module tb_sdram_ctrl;
         $display("\n--- Test 1: Init sequence ---");
         wait (init_done);
         check("init_done asserted", init_done === 1'b1);
+
+        // ===== Test 2-3: Single-word read =====
+        // Pre-load model memory: bank=0, row=10, col=20,21
+        model.mem[0][10 * 256 + 20] = 16'hBEEF;  // low
+        model.mem[0][10 * 256 + 21] = 16'hDEAD;  // high
+
+        $display("\n--- Test 2-3: Single-word read ---");
+        @(posedge clk);
+        req_valid <= 1;
+        req_we    <= 0;
+        req_burst <= 0;
+        req_addr  <= make_addr(2'd0, 12'd10, 8'd20);
+        @(posedge clk);
+        while (!req_ready) @(posedge clk);
+        req_valid <= 0;
+
+        while (!rsp_valid) @(posedge clk);
+        check("read data = DEADBEEF", rsp_data === 32'hDEADBEEF);
+        check("rsp_last on single read", rsp_last === 1'b1);
+
+        repeat (20) @(posedge clk);
 
         // ---- Summary ----
         $display("\n==============================");
