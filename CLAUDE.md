@@ -11,19 +11,20 @@ Build a complete RV32IM 5-stage pipeline CPU from scratch, boot doomgeneric on F
 - RV32IM complete including M-extension (MUL/DIV/REM with spec edge cases)
 
 ## Memory map
-- 0x0000_0000  Boot ROM  16KB BRAM
-- 0x0001_0000  Data RAM  64KB BRAM
-- 0x2000_0000  SDRAM     8MB (next milestone)
+- 0x0000_0000  Boot ROM   4KB BRAM (UART loader stub, Plan 4)
+- 0x0001_0000  Data RAM   8KB BRAM (stack)
+- 0x2000_0000  SDRAM      8MB (HY57V641620ET-7, controller complete)
 - 0x4000_0000  UART TX
 - 0x4000_0010  GPIO/LEDs
 - 0x4000_0020  Timer
 - 0x5000_0000  VGA framebuffer
 
 ## Status
-- CPU core complete and verified — 48/48 tests pass
-- BRAM, UART, top.v scaffolded
-- SDRAM controller: next to build
-- VGA controller: after SDRAM
+- CPU core complete and verified — 48/48 tests pass + 13 byte-lane tests
+- SDRAM behavioural model + controller + arbiter complete (Plan 1 done)
+- New 4KB boot ROM and 8KB data BRAM modules ready
+- Next: I-cache + routers (Plan 2), then CPU integration (Plan 3), then bootloader (Plan 4)
+- VGA controller: after Plan 4
 - Target software: doomgeneric (RV32IM cross-compiled)
 
 ## Toolchain
@@ -37,7 +38,14 @@ Build a complete RV32IM 5-stage pipeline CPU from scratch, boot doomgeneric on F
 - Write-before-read hazard in regfile → forwarding inside async read assigns
 - M-extension funct3 encodings: DIV=4 DIVU=5 REM=6 REMU=7
 
+## Key bugs already fixed (SDRAM milestone)
+- Sub-word load byte-lane selection → shift dmem_rdata by addr[1:0]*8
+- dmem_rdata declared as wire but driven from always @(*) → changed to reg in top.v
+
 ## Commands
-make sim_suite   # run all 48 tests
-make sim_alu     # ALU unit tests
-make sim_cpu     # CPU smoke test
+make sim_suite       # run all 48 CPU tests
+make sim_alu         # ALU unit tests
+make sim_cpu         # CPU smoke test
+make sim_sdram_model # SDRAM behavioural model test
+make sim_sdram_ctrl  # SDRAM controller test (10 tests incl stress)
+make sim_arbiter     # SDRAM arbiter test (36 tests)
