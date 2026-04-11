@@ -24,6 +24,16 @@ module sdram_model (
 );
 
     // -------------------------------------------------------------------------
+    //  Per-bank state tracking
+    // -------------------------------------------------------------------------
+    reg [3:0]  bank_active;
+    reg [11:0] bank_row [0:3];
+
+    initial begin
+        bank_active = 4'b0000;
+    end
+
+    // -------------------------------------------------------------------------
     //  DQ tristate control
     // -------------------------------------------------------------------------
     reg        dq_out_en = 0;
@@ -42,6 +52,8 @@ module sdram_model (
                 4'b0111: begin /* NOP      — do nothing */ end
 
                 4'b0011: begin // ACTIVE
+                    bank_active[ba] <= 1;
+                    bank_row[ba]    <= addr[11:0];
                     $display("%0t SDRAM: ACTIVE     bank=%0d  row=%0d",
                              $time, ba, addr);
                 end
@@ -57,6 +69,10 @@ module sdram_model (
                 end
 
                 4'b0010: begin // PRECHARGE
+                    if (addr[10])
+                        bank_active <= 4'b0000;
+                    else
+                        bank_active[ba] <= 0;
                     $display("%0t SDRAM: PRECHARGE  bank=%0d  all=%0b",
                              $time, ba, addr[10]);
                 end
