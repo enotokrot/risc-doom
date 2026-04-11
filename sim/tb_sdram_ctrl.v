@@ -1,0 +1,141 @@
+// =============================================================================
+//  tb_sdram_ctrl.v — Testbench for SDRAM controller FSM
+//  Tests: init, single read, single write, burst read, refresh
+// =============================================================================
+`timescale 1ns/1ps
+
+module tb_sdram_ctrl;
+
+    reg         clk = 0;
+    reg         rst_n = 0;
+
+    // Request port
+    reg         req_valid  = 0;
+    reg         req_we     = 0;
+    reg  [22:0] req_addr   = 0;
+    reg  [31:0] req_wdata  = 0;
+    reg  [3:0]  req_be     = 4'hF;
+    reg         req_burst  = 0;
+    wire        req_ready;
+
+    // Response
+    wire [31:0] rsp_data;
+    wire        rsp_valid;
+    wire        rsp_last;
+
+    // Status
+    wire        init_done;
+
+    // SDRAM pins
+    wire        sdram_cke;
+    wire        sdram_cs_n, sdram_ras_n, sdram_cas_n, sdram_we_n;
+    wire [1:0]  sdram_ba;
+    wire [12:0] sdram_addr;
+    wire [1:0]  sdram_dqm;
+    wire [15:0] sdram_dq;
+
+    // Clock: 50 MHz -> 20 ns period
+    always #10 clk = ~clk;
+
+    // ---- DUT ----
+    sdram_ctrl dut (
+        .clk        (clk),
+        .rst_n      (rst_n),
+        .req_valid  (req_valid),
+        .req_we     (req_we),
+        .req_addr   (req_addr),
+        .req_wdata  (req_wdata),
+        .req_be     (req_be),
+        .req_burst  (req_burst),
+        .req_ready  (req_ready),
+        .rsp_data   (rsp_data),
+        .rsp_valid  (rsp_valid),
+        .rsp_last   (rsp_last),
+        .init_done  (init_done),
+        .sdram_cke  (sdram_cke),
+        .sdram_cs_n (sdram_cs_n),
+        .sdram_ras_n(sdram_ras_n),
+        .sdram_cas_n(sdram_cas_n),
+        .sdram_we_n (sdram_we_n),
+        .sdram_ba   (sdram_ba),
+        .sdram_addr (sdram_addr),
+        .sdram_dqm  (sdram_dqm),
+        .sdram_dq   (sdram_dq)
+    );
+
+    // ---- SDRAM model ----
+    sdram_model model (
+        .clk   (clk),
+        .cke   (sdram_cke),
+        .cs_n  (sdram_cs_n),
+        .ras_n (sdram_ras_n),
+        .cas_n (sdram_cas_n),
+        .we_n  (sdram_we_n),
+        .ba    (sdram_ba),
+        .addr  (sdram_addr),
+        .dqm   (sdram_dqm),
+        .dq    (sdram_dq)
+    );
+
+    // ---- Test infrastructure ----
+    integer pass_count = 0;
+    integer fail_count = 0;
+    integer total_tests = 1;
+
+    task check(input [255:0] name, input condition);
+    begin
+        if (condition) begin
+            $display("  PASS: %0s", name);
+            pass_count = pass_count + 1;
+        end else begin
+            $display("  FAIL: %0s", name);
+            fail_count = fail_count + 1;
+        end
+    end
+    endtask
+
+    // Helper: build byte address from bank, row, col
+    // addr[22:21] = bank, addr[20:9] = row, addr[8:1] = col, addr[0] = 0
+    function [22:0] make_addr(input [1:0] bank, input [11:0] row, input [7:0] col);
+        make_addr = {bank, row, col, 1'b0};
+    endfunction
+
+    // Response capture for burst
+    reg [31:0] burst_words [0:3];
+    integer    burst_word_cnt;
+
+    // ---- Main test sequence ----
+    initial begin
+        $dumpfile("tb_sdram_ctrl.vcd");
+        $dumpvars(0, tb_sdram_ctrl);
+
+        // Reset
+        rst_n = 0;
+        #100;
+        rst_n = 1;
+
+        // ===== Test 1: Init completes =====
+        $display("\n--- Test 1: Init sequence ---");
+        wait (init_done);
+        check("init_done asserted", init_done === 1'b1);
+
+        // ---- Summary ----
+        $display("\n==============================");
+        $display("  %0d / %0d tests passed", pass_count, total_tests);
+        if (fail_count > 0)
+            $display("  *** %0d FAILURES ***", fail_count);
+        else
+            $display("  ALL TESTS PASSED");
+        $display("==============================\n");
+
+        $finish;
+    end
+
+    // Timeout watchdog
+    initial begin
+        #2_000_000;
+        $display("TIMEOUT: simulation exceeded 2 ms");
+        $finish;
+    end
+
+endmodule

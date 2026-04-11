@@ -70,6 +70,11 @@ module sdram_model (
     reg [15:0] mem [0:3][0:1048575];
 
     // -------------------------------------------------------------------------
+    //  Configurable burst length (set via LOAD-MODE-REGISTER)
+    // -------------------------------------------------------------------------
+    reg [2:0] burst_len = 4;  // default BL=4, updated by LMR
+
+    // -------------------------------------------------------------------------
     //  Write burst tracking
     // -------------------------------------------------------------------------
     reg [2:0]  write_beats_left = 0;
@@ -178,9 +183,9 @@ module sdram_model (
                                  ba, cycle_counter, last_active[ba]);
                         $finish;
                     end
-                    // Load read pipeline: CL=2, BL=4
+                    // Load read pipeline: CL=2, BL from mode register
                     read_delay      <= 2;     // CAS latency
-                    read_burst_left <= 4;     // burst length
+                    read_burst_left <= burst_len;
                     read_bank       <= ba;
                     read_row        <= bank_row[ba];
                     read_col        <= addr[7:0];
@@ -200,8 +205,8 @@ module sdram_model (
                     end
                     // First beat: write immediately
                     mem[ba][bank_row[ba] * 256 + addr[7:0]] <= dq;
-                    // Set up burst for remaining 3 beats
-                    write_beats_left <= 3;
+                    // Set up burst for remaining beats
+                    write_beats_left <= burst_len - 1;
                     write_bank       <= ba;
                     write_row        <= bank_row[ba];
                     write_col        <= addr[7:0] + 1;
@@ -265,8 +270,20 @@ module sdram_model (
                                  bank_active, cycle_counter);
                         $finish;
                     end
-                    $display("%0t SDRAM: LOAD-MODE  ba=%0d  addr=%013b",
-                             $time, ba, addr);
+                    // Parse burst length from A[2:0]
+                    case (addr[2:0])
+                        3'b000: burst_len <= 1;
+                        3'b001: burst_len <= 2;
+                        3'b010: burst_len <= 4;
+                        3'b011: burst_len <= 8; // full page not really supported
+                        default: burst_len <= 4;
+                    endcase
+                    $display("%0t SDRAM: LOAD-MODE  ba=%0d  addr=%013b  BL=%0d  CL=%0d",
+                             $time, ba, addr,
+                             (addr[2:0] == 3'b000) ? 1 :
+                             (addr[2:0] == 3'b001) ? 2 :
+                             (addr[2:0] == 3'b010) ? 4 : 8,
+                             addr[6:4]);
                 end
 
                 4'b0110: begin // BURST TERMINATE
