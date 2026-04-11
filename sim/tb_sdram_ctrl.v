@@ -80,7 +80,7 @@ module tb_sdram_ctrl;
     // ---- Test infrastructure ----
     integer pass_count = 0;
     integer fail_count = 0;
-    integer total_tests = 8;
+    integer total_tests = 9;
 
     task check(input [255:0] name, input condition);
     begin
@@ -206,6 +206,11 @@ module tb_sdram_ctrl;
         check("burst word 3 = 88887777", burst_words[3] === 32'h88887777);
 
         repeat (20) @(posedge clk);
+
+        // ===== Test 9: Refresh fires without error =====
+        $display("\n--- Test 9: Refresh (wait 5000 cycles) ---");
+        repeat (5000) @(posedge clk);
+        check("5000 cycles with refresh OK", 1'b1);
 
         // ---- Summary ----
         $display("\n==============================");

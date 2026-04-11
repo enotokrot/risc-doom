@@ -159,10 +159,15 @@ module sdram_ctrl (
                 issue_cmd(CMD_LMR, 2'b00, MODE_REG);
             end
 
-            // ----- Idle: accept requests -----
+            // ----- Idle: accept requests or refresh -----
             S_IDLE: begin
-                if (req_valid && init_done)
+                if (!refresh_pending && req_valid && init_done)
                     req_ready = req_valid;
+            end
+
+            // ----- Refresh -----
+            S_REFRESH: begin
+                issue_cmd(CMD_REFRESH, 2'b00, 13'h0);
             end
 
             // ----- Active (row open) -----
@@ -240,6 +245,16 @@ module sdram_ctrl (
             latched_be      <= 0;
             read_lo         <= 0;
         end else begin
+            // ----- Refresh counter (always ticking after init) -----
+            if (init_done) begin
+                if (ref_counter >= REF_INTERVAL) begin
+                    ref_counter     <= 0;
+                    refresh_pending <= 1'b1;
+                end else begin
+                    ref_counter <= ref_counter + 1;
+                end
+            end
+
             // ----- FSM transitions -----
             case (state)
                 S_INIT_WAIT: begin
@@ -301,7 +316,9 @@ module sdram_ctrl (
 
                 // ----- IDLE -----
                 S_IDLE: begin
-                    if (req_valid && init_done) begin
+                    if (refresh_pending) begin
+                        state <= S_REFRESH;
+                    end else if (req_valid && init_done) begin
                         // Latch request
                         latched_we    <= req_we;
                         latched_burst <= req_burst;
@@ -384,6 +401,20 @@ module sdram_ctrl (
                 end
 
                 S_PRE_WAIT: begin
+                    if (timer == 0)
+                        state <= S_IDLE;
+                    else
+                        timer <= timer - 1;
+                end
+
+                // ----- REFRESH -----
+                S_REFRESH: begin
+                    state           <= S_REFRESH_W;
+                    timer           <= TRC - 1;
+                    refresh_pending <= 1'b0;
+                end
+
+                S_REFRESH_W: begin
                     if (timer == 0)
                         state <= S_IDLE;
                     else
