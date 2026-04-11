@@ -159,9 +159,9 @@ module sdram_ctrl (
                 issue_cmd(CMD_LMR, 2'b00, MODE_REG);
             end
 
-            // ----- Idle: accept read requests -----
+            // ----- Idle: accept requests -----
             S_IDLE: begin
-                if (req_valid && init_done && !req_we)
+                if (req_valid && init_done)
                     req_ready = req_valid;
             end
 
@@ -192,6 +192,21 @@ module sdram_ctrl (
                 rsp_data  = {sdram_dq, read_lo};
                 rsp_valid = 1'b1;
                 rsp_last  = 1'b1;
+            end
+
+            // ----- Write: drive low halfword -----
+            S_WRITE: begin
+                issue_cmd(CMD_WRITE, latched_bank, {5'b0, latched_col});
+                dq_oe    = 1'b1;
+                dq_drive = latched_wdata[15:0];
+                sdram_dqm = {!latched_be[1], !latched_be[0]};
+            end
+
+            // ----- Write: drive high halfword -----
+            S_WRITE_D1: begin
+                dq_oe    = 1'b1;
+                dq_drive = latched_wdata[31:16];
+                sdram_dqm = {!latched_be[3], !latched_be[2]};
             end
 
             // ----- Precharge -----
@@ -284,13 +299,15 @@ module sdram_ctrl (
 
                 // ----- IDLE -----
                 S_IDLE: begin
-                    if (req_valid && init_done && !req_we) begin
-                        // Latch read request
-                        latched_we    <= 0;
+                    if (req_valid && init_done) begin
+                        // Latch request
+                        latched_we    <= req_we;
                         latched_burst <= 0;
                         latched_bank  <= req_addr[22:21];
                         latched_row   <= req_addr[20:9];
                         latched_col   <= req_addr[8:1];
+                        latched_wdata <= req_wdata;
+                        latched_be    <= req_be;
                         burst_cnt     <= 0;
                         state         <= S_ACTIVE;
                     end
@@ -303,10 +320,14 @@ module sdram_ctrl (
                 end
 
                 S_ACT_WAIT: begin
-                    if (timer == 0)
-                        state <= S_READ;
-                    else
+                    if (timer == 0) begin
+                        if (latched_we)
+                            state <= S_WRITE;
+                        else
+                            state <= S_READ;
+                    end else begin
                         timer <= timer - 1;
+                    end
                 end
 
                 // ----- READ path -----
@@ -329,6 +350,23 @@ module sdram_ctrl (
 
                 S_READ_D1: begin
                     state <= S_PRE;
+                end
+
+                // ----- WRITE path -----
+                S_WRITE: begin
+                    state <= S_WRITE_D1;
+                end
+
+                S_WRITE_D1: begin
+                    state <= S_WRITE_REC;
+                    timer <= TDPL - 1;
+                end
+
+                S_WRITE_REC: begin
+                    if (timer == 0)
+                        state <= S_PRE;
+                    else
+                        timer <= timer - 1;
                 end
 
                 // ----- PRECHARGE -> wait tRP -----

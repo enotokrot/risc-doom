@@ -80,7 +80,7 @@ module tb_sdram_ctrl;
     // ---- Test infrastructure ----
     integer pass_count = 0;
     integer fail_count = 0;
-    integer total_tests = 3;
+    integer total_tests = 4;
 
     task check(input [255:0] name, input condition);
     begin
@@ -137,6 +137,37 @@ module tb_sdram_ctrl;
         while (!rsp_valid) @(posedge clk);
         check("read data = DEADBEEF", rsp_data === 32'hDEADBEEF);
         check("rsp_last on single read", rsp_last === 1'b1);
+
+        repeat (20) @(posedge clk);
+
+        // ===== Test 4: Single-word write + readback =====
+        $display("\n--- Test 4: Single-word write + readback ---");
+        @(posedge clk);
+        req_valid <= 1;
+        req_we    <= 1;
+        req_burst <= 0;
+        req_addr  <= make_addr(2'd1, 12'd5, 8'd0);
+        req_wdata <= 32'hCAFEBABE;
+        req_be    <= 4'hF;
+        @(posedge clk);
+        while (!req_ready) @(posedge clk);
+        req_valid <= 0;
+
+        // Wait for write to complete
+        repeat (30) @(posedge clk);
+
+        // Read it back
+        @(posedge clk);
+        req_valid <= 1;
+        req_we    <= 0;
+        req_burst <= 0;
+        req_addr  <= make_addr(2'd1, 12'd5, 8'd0);
+        @(posedge clk);
+        while (!req_ready) @(posedge clk);
+        req_valid <= 0;
+
+        while (!rsp_valid) @(posedge clk);
+        check("write/read-back = CAFEBABE", rsp_data === 32'hCAFEBABE);
 
         repeat (20) @(posedge clk);
 
