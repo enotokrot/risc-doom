@@ -282,7 +282,9 @@ module tb_sdram_ctrl;
             $display("  *** %0d FAILURES ***", fail_count);
         else
             $display("  ALL TESTS PASSED");
-        $display("==============================\n");
+        $display("==============================");
+
+        print_coverage;
 
         $finish;
     end
@@ -293,5 +295,182 @@ module tb_sdram_ctrl;
         $display("TIMEOUT: simulation exceeded 10 ms");
         $finish;
     end
+
+    // =====================================================================
+    //  COVERAGE MONITOR 1 — FSM state & transition tracking
+    // =====================================================================
+    // State names (must match sdram_ctrl.v localparams)
+    localparam NUM_STATES = 23;
+
+    reg [NUM_STATES-1:0] state_visited;        // one-hot: which states hit
+    reg [NUM_STATES*NUM_STATES-1:0] trans_hit;  // flattened NxN matrix
+    reg [4:0] prev_state;
+
+    initial begin
+        state_visited = {NUM_STATES{1'b0}};
+        trans_hit     = {(NUM_STATES*NUM_STATES){1'b0}};
+        prev_state    = 5'd0;
+    end
+
+    always @(posedge clk) begin
+        if (rst_n) begin
+            state_visited[dut.state] <= 1'b1;
+            if (dut.state != prev_state) begin
+                trans_hit[prev_state * NUM_STATES + dut.state] <= 1'b1;
+            end
+            prev_state <= dut.state;
+        end
+    end
+
+    // =====================================================================
+    //  COVERAGE MONITOR 2 — Transaction-type tracking
+    // =====================================================================
+    // Track unique (op_type, bank) combinations that completed
+    // op_type: 0=single_read, 1=single_write, 2=burst_read, 3=refresh
+    localparam NUM_OP_TYPES = 4;
+    localparam NUM_BANKS    = 4;
+    reg [NUM_OP_TYPES*NUM_BANKS-1:0] txn_hit;  // 4 ops × 4 banks = 16 bins
+    reg [31:0] txn_count [0:NUM_OP_TYPES-1];    // total count per op type
+
+    initial begin
+        txn_hit = 16'b0;
+        txn_count[0] = 0; txn_count[1] = 0;
+        txn_count[2] = 0; txn_count[3] = 0;
+    end
+
+    // Detect transaction completion by watching state transitions
+    always @(posedge clk) begin
+        if (rst_n && init_done) begin
+            // Single read completes: READ_D1 → PRE (state 15 → 19)
+            if (prev_state == 5'd15 && dut.state == 5'd19 && !dut.latched_burst) begin
+                txn_hit[0 * NUM_BANKS + dut.latched_bank] <= 1'b1;
+                txn_count[0] <= txn_count[0] + 1;
+            end
+            // Single write completes: WRITE_REC → PRE (state 18 → 19)
+            if (prev_state == 5'd18 && dut.state == 5'd19) begin
+                txn_hit[1 * NUM_BANKS + dut.latched_bank] <= 1'b1;
+                txn_count[1] <= txn_count[1] + 1;
+            end
+            // Burst read completes: READ_D1 → PRE when burst (state 15 → 19 && burst)
+            if (prev_state == 5'd15 && dut.state == 5'd19 && dut.latched_burst) begin
+                txn_hit[2 * NUM_BANKS + dut.latched_bank] <= 1'b1;
+                txn_count[2] <= txn_count[2] + 1;
+            end
+            // Refresh completes: REFRESH → REFRESH_W (state 21 → 22)
+            if (prev_state == 5'd21 && dut.state == 5'd22) begin
+                txn_hit[3 * NUM_BANKS + 0] <= 1'b1;  // refresh is all-banks
+                txn_count[3] <= txn_count[3] + 1;
+            end
+        end
+    end
+
+    // =====================================================================
+    //  COVERAGE REPORT — printed after tests, before $finish
+    // =====================================================================
+    // We hook into the final $finish by using a separate initial block
+    // that waits for all tests to complete (pass_count + fail_count == total_tests)
+    // then prints the report.
+
+    reg [255:0] state_names [0:22];
+    initial begin
+        state_names[ 0] = "INIT_WAIT ";
+        state_names[ 1] = "INIT_PRE  ";
+        state_names[ 2] = "INIT_PRE_W";
+        state_names[ 3] = "INIT_RFA  ";
+        state_names[ 4] = "INIT_RFA_W";
+        state_names[ 5] = "INIT_RFB  ";
+        state_names[ 6] = "INIT_RFB_W";
+        state_names[ 7] = "INIT_LMR  ";
+        state_names[ 8] = "INIT_LMR_W";
+        state_names[ 9] = "IDLE      ";
+        state_names[10] = "ACTIVE    ";
+        state_names[11] = "ACT_WAIT  ";
+        state_names[12] = "READ      ";
+        state_names[13] = "READ_CL   ";
+        state_names[14] = "READ_D0   ";
+        state_names[15] = "READ_D1   ";
+        state_names[16] = "WRITE     ";
+        state_names[17] = "WRITE_D1  ";
+        state_names[18] = "WRITE_REC ";
+        state_names[19] = "PRE       ";
+        state_names[20] = "PRE_WAIT  ";
+        state_names[21] = "REFRESH   ";
+        state_names[22] = "REFRESH_W ";
+    end
+
+    reg [255:0] op_names [0:3];
+    initial begin
+        op_names[0] = "single_read ";
+        op_names[1] = "single_write";
+        op_names[2] = "burst_read  ";
+        op_names[3] = "refresh     ";
+    end
+
+    task print_coverage;
+        integer i, j, visited_cnt, missed_cnt, trans_cnt, txn_bins_hit;
+    begin
+        // ---- State coverage ----
+        $display("");
+        $display("==============================================================");
+        $display("  COVERAGE REPORT");
+        $display("==============================================================");
+        $display("");
+        $display("--- FSM State Coverage ---");
+        visited_cnt = 0;
+        missed_cnt  = 0;
+        for (i = 0; i < NUM_STATES; i = i + 1) begin
+            if (state_visited[i]) begin
+                visited_cnt = visited_cnt + 1;
+            end else begin
+                $display("  MISS  state %2d  %0s", i, state_names[i]);
+                missed_cnt = missed_cnt + 1;
+            end
+        end
+        $display("  Result: %0d / %0d states visited (%0d missed)",
+                 visited_cnt, NUM_STATES, missed_cnt);
+
+        // ---- Transition coverage ----
+        $display("");
+        $display("--- FSM Transition Coverage ---");
+        trans_cnt = 0;
+        for (i = 0; i < NUM_STATES; i = i + 1) begin
+            for (j = 0; j < NUM_STATES; j = j + 1) begin
+                if (trans_hit[i * NUM_STATES + j])
+                    trans_cnt = trans_cnt + 1;
+            end
+        end
+        $display("  %0d unique transitions observed", trans_cnt);
+        // Print the actual transitions taken (compact)
+        $display("  Transitions:");
+        for (i = 0; i < NUM_STATES; i = i + 1) begin
+            for (j = 0; j < NUM_STATES; j = j + 1) begin
+                if (trans_hit[i * NUM_STATES + j])
+                    $display("    %0s -> %0s", state_names[i], state_names[j]);
+            end
+        end
+
+        // ---- Transaction type coverage ----
+        $display("");
+        $display("--- Transaction Type x Bank Coverage ---");
+        $display("               bank0  bank1  bank2  bank3  total");
+        txn_bins_hit = 0;
+        for (i = 0; i < NUM_OP_TYPES; i = i + 1) begin
+            $write("  %0s", op_names[i]);
+            for (j = 0; j < NUM_BANKS; j = j + 1) begin
+                if (txn_hit[i * NUM_BANKS + j]) begin
+                    $write("  HIT  ");
+                    txn_bins_hit = txn_bins_hit + 1;
+                end else begin
+                    $write("   -   ");
+                end
+            end
+            $display("  %0d", txn_count[i]);
+        end
+        $display("  Result: %0d / %0d type x bank bins hit", txn_bins_hit, NUM_OP_TYPES * NUM_BANKS);
+
+        $display("");
+        $display("==============================================================");
+    end
+    endtask
 
 endmodule
