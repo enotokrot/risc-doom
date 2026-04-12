@@ -99,10 +99,16 @@ tb_sdram_ctrl: tb_sdram_ctrl.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
 #  SDRAM waveform-inspection tests (short, clean VCDs)
 # ------------------------------------------------------------------
 wave_read: tb_wave_read
-	vvp tb_wave_read && gtkwave tb_wave_read.vcd &
+	vvp tb_wave_read && /opt/homebrew/bin/gtkwave tb_wave_read.vcd &
 
 tb_wave_read: tb_wave_read.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
 	iverilog $(IVFLAGS) -o tb_wave_read $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_wave_read.v
+
+wave_scenario: tb_wave_scenario
+	vvp tb_wave_scenario && /opt/homebrew/bin/gtkwave tb_wave_scenario.vcd &
+
+tb_wave_scenario: tb_wave_scenario.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_wave_scenario $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_wave_scenario.v
 
 # ------------------------------------------------------------------
 #  SDRAM arbiter test
