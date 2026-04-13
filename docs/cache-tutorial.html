@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache Memory — A tutorial from zero to implementation</title>
+<style>
+  :root {
+    --bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;
+    --text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;
+    --accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11;
+  }
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+  aside{border-right:1px solid var(--border);background:var(--surface);padding:28px 22px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  aside h1{font-size:17px;margin:0 0 4px;color:var(--accent);font-weight:600}
+  aside .tag{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:24px;display:block}
+  aside ol{list-style:none;padding:0;margin:0;counter-reset:section}
+  aside ol li{counter-increment:section;margin:3px 0}
+  aside ol li a{display:block;padding:6px 10px;color:var(--muted);text-decoration:none;border-radius:4px;font-size:12.5px;transition:all 120ms ease}
+  aside ol li a::before{content:counter(section,decimal-leading-zero);color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}
+  aside ol li a:hover{background:var(--surface-2);color:var(--text)}
+  main{padding:56px 64px 120px;max-width:1000px}
+  .hero{border-bottom:1px solid var(--border);padding-bottom:36px;margin-bottom:48px}
+  .hero h1{font-size:38px;margin:0 0 8px;letter-spacing:-.025em;font-weight:700;background:linear-gradient(135deg,#fff 30%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:var(--muted);font-size:17px;margin:0;max-width:720px}
+  .hero .meta{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}
+  .badge{background:var(--surface-2);border:1px solid var(--border);color:var(--accent);font-size:12px;padding:4px 10px;border-radius:12px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace}
+  .badge.warn{color:var(--warn)}.badge.muted{color:var(--muted)}
+  section{margin:60px 0;scroll-margin-top:24px}
+  section h2{font-size:28px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  section h2 .num{color:var(--dim);font-family:"SF Mono",monospace;margin-right:14px;font-weight:400;font-size:20px}
+  section .lede{color:var(--muted);font-size:16px;margin:0 0 28px;max-width:720px}
+  section h3{font-size:18px;margin:36px 0 12px;color:var(--accent-2);font-weight:600}
+  section h4{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px;font-weight:600}
+  p{margin:0 0 16px}
+  p.note{background:var(--surface-2);border-left:3px solid var(--accent);padding:14px 18px;border-radius:0 6px 6px 0;font-size:14px}
+  p.warn{border-left-color:var(--warn)}p.danger{border-left-color:var(--danger)}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;color:var(--accent);border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:var(--text)}
+  .kw{color:#c084fc}.num{color:#fbbf24}.str{color:#6ee7b7}.cmt{color:var(--dim);font-style:italic}
+  table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:13px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.06em;background:var(--surface)}
+  td.mono{font-family:"SF Mono",monospace}tr:hover td{background:var(--surface)}
+  .figure{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;margin:24px 0;overflow-x:auto}
+  .figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
+  .figure .caption{color:var(--muted);font-size:12px;text-align:center;margin-top:14px;font-style:italic}
+  ul,ol{padding-left:22px}li{margin:6px 0}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}aside{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--border)}main{padding:40px 24px 80px}}
+  svg text{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;fill:var(--text)}
+  svg .lbl{font-size:11px;fill:var(--muted)}svg .ttl{font-size:13px;fill:var(--text);font-weight:600}svg .small{font-size:9.5px;fill:var(--muted)}
+  svg .box{fill:var(--surface-2);stroke:var(--border);stroke-width:1}
+  svg .box-accent{fill:#1a2230;stroke:var(--accent-2);stroke-width:1.5}
+  svg .box-warn{fill:#2a1f10;stroke:var(--warn);stroke-width:1.5}
+  svg .box-good{fill:#0e2418;stroke:var(--accent);stroke-width:1.5}
+  svg .arrow{stroke:var(--muted);stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+  svg .arrow-accent{stroke:var(--accent);stroke-width:1.5;fill:none;marker-end:url(#arrow-acc)}
+  svg .arrow-warn{stroke:var(--warn);stroke-width:1.5;fill:none;marker-end:url(#arrow-warn)}
+  svg .gridline{stroke:var(--dim);stroke-width:.5;stroke-dasharray:2 3}
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b92a0"/></marker>
+  <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6ee7b7"/></marker>
+  <marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/></marker>
+</defs></svg>
+
+<div class="layout">
+<aside>
+  <h1>Cache Tutorial</h1>
+  <span class="tag">From zero to implementation</span>
+  <ol>
+    <li><a href="#why">Why caches exist</a></li>
+    <li><a href="#locality">Locality — why caches work</a></li>
+    <li><a href="#mental">The mental model</a></li>
+    <li><a href="#anatomy">Anatomy of a cache line</a></li>
+    <li><a href="#addressing">Address splitting</a></li>
+    <li><a href="#direct">Direct-mapped caches</a></li>
+    <li><a href="#hit">The hit path</a></li>
+    <li><a href="#miss">The miss path</a></li>
+    <li><a href="#conflict">Conflict misses</a></li>
+    <li><a href="#setassoc">Set-associative caches</a></li>
+    <li><a href="#replacement">Replacement policies</a></li>
+    <li><a href="#writepol">Write policies</a></li>
+    <li><a href="#coherency">Coherency</a></li>
+    <li><a href="#hierarchy">The cache hierarchy</a></li>
+    <li><a href="#metrics">Performance metrics</a></li>
+    <li><a href="#ouricache">Our I-cache: design walkthrough</a></li>
+    <li><a href="#fsm">Our I-cache: FSM in detail</a></li>
+    <li><a href="#hitflow">Our I-cache: hit flow (cycle by cycle)</a></li>
+    <li><a href="#missflow">Our I-cache: miss flow (cycle by cycle)</a></li>
+    <li><a href="#pipeline">Cache and the CPU pipeline</a></li>
+    <li><a href="#nocache">Why we have no D-cache</a></li>
+    <li><a href="#pitfalls">Common cache pitfalls</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <h1>Cache Memory</h1>
+  <p class="sub">Everything you need to understand CPU caches — from the physics of locality through set-associative theory to the actual Verilog implementation of our 4 KB instruction cache. No prior cache knowledge assumed.</p>
+  <div class="meta">
+    <span class="badge">Beginner-friendly</span>
+    <span class="badge">Direct-mapped</span>
+    <span class="badge">Instruction cache</span>
+    <span class="badge muted">~45 min read</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="why">
+  <h2><span class="num">01</span>Why caches exist</h2>
+  <p class="lede">The CPU is fast. Memory is slow. The gap between them is enormous and getting worse every year. Caches bridge that gap.</p>
+
+  <h3>The speed gap</h3>
+  <table>
+    <tr><th>Component</th><th>Access time</th><th>Relative</th></tr>
+    <tr><td>CPU register</td><td class="mono">~0.3 ns</td><td>1x</td></tr>
+    <tr><td>L1 cache (on-chip SRAM)</td><td class="mono">~1 ns</td><td>3x</td></tr>
+    <tr><td>L2 cache</td><td class="mono">~3-10 ns</td><td>10-30x</td></tr>
+    <tr><td>Main memory (DRAM)</td><td class="mono">~50-100 ns</td><td>150-300x</td></tr>
+    <tr><td>Our SDRAM (50 MHz, random)</td><td class="mono">~200 ns (10 cycles)</td><td>600x</td></tr>
+    <tr><td>SSD</td><td class="mono">~50,000 ns</td><td>150,000x</td></tr>
+    <tr><td>Hard disk</td><td class="mono">~5,000,000 ns</td><td>15,000,000x</td></tr>
+  </table>
+
+  <p>Without a cache, our CPU would spend 10 cycles waiting for every instruction fetch from SDRAM. At 50 MHz that's 200 ns per instruction. With a cache that hits 95% of the time, the average drops to: <code>0.95 × 1 + 0.05 × 10 = 1.5 cycles</code> — nearly 7× faster.</p>
+
+  <h3>The fundamental trade-off</h3>
+  <p>We want the <strong>speed of SRAM</strong> (1 cycle) with the <strong>capacity of DRAM</strong> (megabytes). We can't have both in one chip at reasonable cost. The cache is a small, fast SRAM buffer that automatically keeps copies of the most-used data from the slow, large DRAM. The CPU asks the cache first; if the data is there (a <strong>hit</strong>), fast. If not (a <strong>miss</strong>), fetch from DRAM, store in cache for next time, slow this once.</p>
+
+  <p class="note"><strong>The magic:</strong> caches work despite being hundreds of times smaller than main memory because of <em>locality</em> — the observation that programs don't access memory randomly. They access the same locations over and over. Section 02 explains why.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="locality">
+  <h2><span class="num">02</span>Locality — why caches work</h2>
+  <p class="lede">If programs accessed random addresses, a 4 KB cache would be useless for an 8 MB memory. But programs aren't random. They have locality.</p>
+
+  <h3>Temporal locality</h3>
+  <p><strong>"If you accessed it recently, you'll probably access it again soon."</strong></p>
+  <ul>
+    <li>A loop body executes the same instructions hundreds of times</li>
+    <li>A local variable on the stack is read and written repeatedly within a function</li>
+    <li>The hot path of a program is a tiny fraction of total code</li>
+  </ul>
+  <p>This is why keeping recently-used data in the cache works: the CPU will ask for the same thing again before long.</p>
+
+  <h3>Spatial locality</h3>
+  <p><strong>"If you accessed address X, you'll probably access X+1, X+2, X+3 soon."</strong></p>
+  <ul>
+    <li>Instructions are executed sequentially (PC increments by 4 each cycle)</li>
+    <li>Arrays are walked in order: <code>for(i=0; i&lt;N; i++) a[i]</code></li>
+    <li>Struct fields are stored contiguously and often accessed together</li>
+  </ul>
+  <p>This is why cache <em>lines</em> are larger than a single word. When you miss on address X, the cache fetches a whole <em>line</em> containing X plus the surrounding words. The nearby words come almost for free (SDRAM burst mode), and the CPU will probably need them within the next few cycles.</p>
+
+  <h3>Why this applies to Doom</h3>
+  <ul>
+    <li><strong>Code (I-cache):</strong> Doom's inner rendering loop is ~200 instructions. Once cached, those 200 instructions execute thousands of times per frame without a single miss. The remaining ~50,000 instructions of Doom code are touched much less frequently.</li>
+    <li><strong>Data (hypothetical D-cache):</strong> Doom's column renderer walks the framebuffer sequentially (pixel by pixel, column by column). A D-cache with 16-byte lines would pre-fetch 4 pixels per miss. But Doom's data working set (~6 MB heap + WAD) is much larger than any cache we could fit, so the hit rate would be low. That's why we don't have a D-cache.</li>
+  </ul>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 260" width="720" height="260" xmlns="http://www.w3.org/2000/svg">
+      <!-- Memory address space -->
+      <rect class="box" x="40" y="30" width="640" height="40" rx="4"/>
+      <text x="360" y="55" text-anchor="middle" class="ttl">Full memory space: 8 MB (SDRAM)</text>
+
+      <!-- Hot spots -->
+      <rect x="80" y="30" width="30" height="40" fill="#0e2418" stroke="#6ee7b7" stroke-width="1.5" rx="2"/>
+      <rect x="200" y="30" width="15" height="40" fill="#0e2418" stroke="#6ee7b7" stroke-width="1.5" rx="2"/>
+      <rect x="300" y="30" width="50" height="40" fill="#0e2418" stroke="#6ee7b7" stroke-width="1.5" rx="2"/>
+      <rect x="500" y="30" width="20" height="40" fill="#0e2418" stroke="#6ee7b7" stroke-width="1.5" rx="2"/>
+
+      <!-- Cache -->
+      <rect class="box-good" x="200" y="120" width="320" height="40" rx="4"/>
+      <text x="360" y="145" text-anchor="middle" class="ttl">Cache: 4 KB (SRAM)</text>
+
+      <!-- CPU -->
+      <rect class="box-accent" x="280" y="210" width="160" height="40" rx="4"/>
+      <text x="360" y="235" text-anchor="middle" class="ttl">CPU</text>
+
+      <!-- Arrows -->
+      <path class="arrow" d="M360 210 L360 160"/>
+      <path class="arrow" d="M360 120 L100 70"/>
+      <path class="arrow" d="M360 120 L210 70"/>
+      <path class="arrow" d="M360 120 L330 70"/>
+      <path class="arrow" d="M360 120 L510 70"/>
+
+      <text x="40" y="100" class="lbl">Green regions = hot spots (where the CPU spends 95% of its time)</text>
+      <text x="40" y="115" class="lbl">A 4 KB cache can hold all the hot spots, even though the full memory is 8 MB</text>
+    </svg>
+    <div class="caption">Figure 1 — Locality in action. The CPU doesn't touch most of memory. The hot spots fit comfortably in a tiny cache.</div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="mental">
+  <h2><span class="num">03</span>The mental model</h2>
+  <p class="lede">Think of a cache like a desk in a library.</p>
+
+  <p>You're writing a research paper. The library has 100,000 books (= main memory). Your desk has room for 10 books (= cache). You can read a book on your desk instantly (= cache hit). Getting one from the shelf takes 5 minutes (= cache miss).</p>
+
+  <p>Your strategy:</p>
+  <ol>
+    <li>Start writing. You need a quote from Book A. It's not on your desk → go to the shelf (miss), bring it back, put it on your desk.</li>
+    <li>Keep writing. You need another quote from Book A → it's already on your desk (hit). Instant.</li>
+    <li>You need Book B → shelf (miss). Bring it back. Now desk has A and B.</li>
+    <li>After 10 books, your desk is full. You need Book K → you must <strong>evict</strong> one book to make room. Which one? Probably the one you haven't touched in the longest time.</li>
+  </ol>
+
+  <p>This is exactly how a CPU cache works:</p>
+  <table>
+    <tr><th>Library analogy</th><th>Cache concept</th></tr>
+    <tr><td>Shelf (100,000 books)</td><td>Main memory (8 MB SDRAM)</td></tr>
+    <tr><td>Desk (10 books)</td><td>Cache (4 KB SRAM)</td></tr>
+    <tr><td>Book on your desk</td><td>Cache hit — data available in 1 cycle</td></tr>
+    <tr><td>Go to shelf</td><td>Cache miss — fetch from SDRAM, ~10 cycles</td></tr>
+    <tr><td>Remove a book to make room</td><td>Eviction — overwrite a cache line</td></tr>
+    <tr><td>Which book to remove?</td><td>Replacement policy (LRU, random, etc.)</td></tr>
+    <tr><td>Bringing a book + its bookshelf neighbors</td><td>Fetching a whole cache <em>line</em> (multiple words)</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="anatomy">
+  <h2><span class="num">04</span>Anatomy of a cache line</h2>
+  <p class="lede">The cache doesn't store individual bytes. It stores <em>lines</em> — fixed-size blocks of data, plus metadata about where that data came from.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 180" width="720" height="180" xmlns="http://www.w3.org/2000/svg">
+      <rect class="box" x="20" y="40" width="40" height="50" rx="3"/>
+      <text x="40" y="60" text-anchor="middle" class="small">V</text>
+      <text x="40" y="75" text-anchor="middle" class="small">1 bit</text>
+
+      <rect class="box-accent" x="70" y="40" width="120" height="50" rx="3"/>
+      <text x="130" y="60" text-anchor="middle" class="ttl">Tag</text>
+      <text x="130" y="75" text-anchor="middle" class="small">20 bits</text>
+
+      <rect class="box-good" x="200" y="40" width="100" height="50" rx="3"/>
+      <text x="250" y="60" text-anchor="middle" class="ttl">Word 0</text>
+      <text x="250" y="75" text-anchor="middle" class="small">32 bits</text>
+
+      <rect class="box-good" x="310" y="40" width="100" height="50" rx="3"/>
+      <text x="360" y="60" text-anchor="middle" class="ttl">Word 1</text>
+      <text x="360" y="75" text-anchor="middle" class="small">32 bits</text>
+
+      <rect class="box-good" x="420" y="40" width="100" height="50" rx="3"/>
+      <text x="470" y="60" text-anchor="middle" class="ttl">Word 2</text>
+      <text x="470" y="75" text-anchor="middle" class="small">32 bits</text>
+
+      <rect class="box-good" x="530" y="40" width="100" height="50" rx="3"/>
+      <text x="580" y="60" text-anchor="middle" class="ttl">Word 3</text>
+      <text x="580" y="75" text-anchor="middle" class="small">32 bits</text>
+
+      <text x="20" y="120" class="lbl">V = Valid bit. 0 = line is empty (never filled or invalidated). 1 = line contains valid data.</text>
+      <text x="20" y="138" class="lbl">Tag = the upper bits of the address that was stored here. Used to check if this line matches the requested address.</text>
+      <text x="20" y="156" class="lbl">Words 0-3 = the actual data. 4 words x 4 bytes = 16 bytes per line. This is one cache line.</text>
+    </svg>
+    <div class="caption">Figure 2 — One cache line. In our I-cache: 1 valid bit + 20-bit tag + 4 × 32-bit data words = 149 bits per line. The cache has 256 of these.</div>
+  </div>
+
+  <h3>Why multiple words per line?</h3>
+  <p>Spatial locality. When you miss on word X, you'll likely need words X+1, X+2, X+3 soon. By fetching all four in one burst (which SDRAM does efficiently), you avoid 3 future misses. The cost: one miss takes slightly longer (fetching 4 words instead of 1), but the savings from the 3 avoided misses far outweigh the extra time.</p>
+
+  <h3>Line size trade-offs</h3>
+  <table>
+    <tr><th>Line size</th><th>Pros</th><th>Cons</th></tr>
+    <tr><td>Small (1 word)</td><td>No wasted bandwidth on miss</td><td>No spatial locality benefit, more tag overhead per byte</td></tr>
+    <tr><td>Medium (4 words = 16 bytes)</td><td>Good balance of locality and miss penalty</td><td>—</td></tr>
+    <tr><td>Large (16 words = 64 bytes)</td><td>Great burst efficiency, strong spatial prefetch</td><td>Longer miss penalty, more data evicted per conflict</td></tr>
+  </table>
+  <p>Our choice: <strong>4 words = 16 bytes</strong>. This matches the SDRAM controller's burst capability (4 sequential reads within one open row) and covers the next 4 sequential instructions, which is the typical straight-line code distance between branches.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="addressing">
+  <h2><span class="num">05</span>Address splitting — how the cache finds data</h2>
+  <p class="lede">The cache doesn't have room for all of memory. So it uses a trick: split the address into three fields that tell it exactly where to look and what to compare.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 760 200" width="760" height="200" xmlns="http://www.w3.org/2000/svg">
+      <text x="20" y="30" class="lbl">32-bit byte address from the CPU:</text>
+
+      <rect class="box-accent" x="20"  y="45" width="280" height="50" rx="4"/>
+      <text x="160" y="72" text-anchor="middle" class="ttl">Tag</text>
+      <text x="160" y="88" text-anchor="middle" class="small">bits [31:12] — 20 bits</text>
+
+      <rect class="box-warn" x="310" y="45" width="200" height="50" rx="4"/>
+      <text x="410" y="72" text-anchor="middle" class="ttl">Index</text>
+      <text x="410" y="88" text-anchor="middle" class="small">bits [11:4] — 8 bits</text>
+
+      <rect class="box-good" x="520" y="45" width="80" height="50" rx="4"/>
+      <text x="560" y="72" text-anchor="middle" class="ttl">Word</text>
+      <text x="560" y="88" text-anchor="middle" class="small">[3:2] — 2 bits</text>
+
+      <rect class="box" x="610" y="45" width="60" height="50" rx="4"/>
+      <text x="640" y="72" text-anchor="middle" class="ttl">Byte</text>
+      <text x="640" y="88" text-anchor="middle" class="small">[1:0] — 2 bits</text>
+
+      <text x="20" y="125" class="lbl" fill="#60a5fa">Tag: "which address was stored in this line?" — compared against the stored tag to determine hit/miss</text>
+      <text x="20" y="143" class="lbl" fill="#fbbf24">Index: "which line slot to look in?" — picks 1 of 256 lines in our cache</text>
+      <text x="20" y="161" class="lbl" fill="#6ee7b7">Word: "which of the 4 words in this line?" — picks 1 of 4 words within the line</text>
+      <text x="20" y="179" class="lbl">Byte: always 00 for 32-bit instruction fetch (word-aligned). Used for sub-word loads in D-caches.</text>
+    </svg>
+    <div class="caption">Figure 3 — Address field split for our 4 KB I-cache. These three fields are all you need to look up data in the cache.</div>
+  </div>
+
+  <h3>How the fields are calculated</h3>
+  <p>The field widths come directly from the cache geometry:</p>
+  <pre><code><span class="cmt">// Given:</span>
+cache_size  = <span class="num">4096</span> bytes = <span class="num">4 KB</span>
+line_size   = <span class="num">16</span> bytes   = <span class="num">4 words</span>
+num_lines   = cache_size / line_size = <span class="num">256</span>
+
+<span class="cmt">// Field widths:</span>
+byte_bits   = log2(4)         = <span class="num">2</span>    <span class="cmt">// 4 bytes per word</span>
+word_bits   = log2(4)         = <span class="num">2</span>    <span class="cmt">// 4 words per line</span>
+index_bits  = log2(256)       = <span class="num">8</span>    <span class="cmt">// 256 lines</span>
+tag_bits    = 32 - 8 - 2 - 2  = <span class="num">20</span>   <span class="cmt">// everything left over</span>
+</code></pre>
+
+  <h3>The lookup algorithm</h3>
+  <ol>
+    <li>Extract the <strong>index</strong> (bits [11:4]) → picks which of the 256 lines to examine</li>
+    <li>Read that line's <strong>valid bit</strong> and <strong>stored tag</strong></li>
+    <li>Compare the stored tag against the address's <strong>tag</strong> (bits [31:12])</li>
+    <li>If valid AND tags match → <strong>HIT</strong>. Use the <strong>word</strong> field (bits [3:2]) to pick which of the 4 words in the line</li>
+    <li>If not valid OR tags don't match → <strong>MISS</strong>. Fetch the line from memory, store it, update the tag and valid bit</li>
+  </ol>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="direct">
+  <h2><span class="num">06</span>Direct-mapped caches</h2>
+  <p class="lede">The simplest cache organization. Each address can only go in exactly one place. No choices, no decisions — just look and compare.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 420" width="720" height="420" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cache array -->
+      <text x="20" y="30" class="ttl">Cache: 256 lines</text>
+      <rect class="box" x="20" y="40" width="40" height="20" rx="2"/>
+      <rect class="box-accent" x="65" y="40" width="100" height="20" rx="2"/>
+      <rect class="box-good" x="170" y="40" width="400" height="20" rx="2"/>
+      <text x="40" y="54" text-anchor="middle" class="small">V</text>
+      <text x="115" y="54" text-anchor="middle" class="small">tag</text>
+      <text x="370" y="54" text-anchor="middle" class="small">data (4 words)</text>
+      <text x="590" y="54" class="small">← line 0 (idx=0)</text>
+
+      <rect class="box" x="20" y="65" width="40" height="20" rx="2"/>
+      <rect class="box-accent" x="65" y="65" width="100" height="20" rx="2"/>
+      <rect class="box-good" x="170" y="65" width="400" height="20" rx="2"/>
+      <text x="590" y="79" class="small">← line 1</text>
+
+      <rect class="box" x="20" y="90" width="40" height="20" rx="2"/>
+      <rect class="box-accent" x="65" y="90" width="100" height="20" rx="2"/>
+      <rect class="box-good" x="170" y="90" width="400" height="20" rx="2"/>
+      <text x="590" y="104" class="small">← line 2</text>
+
+      <text x="370" y="135" text-anchor="middle" class="lbl">. . .</text>
+
+      <rect class="box" x="20" y="150" width="40" height="20" rx="2"/>
+      <rect class="box-accent" x="65" y="150" width="100" height="20" rx="2"/>
+      <rect class="box-good" x="170" y="150" width="400" height="20" rx="2"/>
+      <text x="590" y="164" class="small">← line 255 (idx=FF)</text>
+
+      <!-- Address example -->
+      <text x="20" y="210" class="ttl">Example: CPU fetches address 0x2000_1234</text>
+      <text x="20" y="240" class="lbl">tag = 0x20001 (bits 31:12)</text>
+      <text x="20" y="258" class="lbl" fill="#fbbf24">index = 0x23 (bits 11:4) → look in line 35</text>
+      <text x="20" y="276" class="lbl" fill="#6ee7b7">word = 0x1 (bits 3:2) → pick word 1 from the line</text>
+
+      <text x="20" y="310" class="ttl">What happens:</text>
+      <text x="20" y="335" class="lbl">1. Go to line 35</text>
+      <text x="20" y="353" class="lbl">2. Read its tag: is it 0x20001?</text>
+      <text x="20" y="371" class="lbl">3. Read its valid bit: is it 1?</text>
+      <text x="20" y="389" class="lbl">4. If BOTH yes → HIT. Return word 1 from line 35's data.</text>
+      <text x="20" y="407" class="lbl">5. If EITHER no → MISS. Fetch the line from SDRAM, store it in line 35, set tag to 0x20001, set valid to 1.</text>
+    </svg>
+    <div class="caption">Figure 4 — Direct-mapped cache lookup. The index bits select exactly one line. The tag is compared. No searching — just a single compare.</div>
+  </div>
+
+  <h3>The "direct-mapped" rule</h3>
+  <p><strong>Every address maps to exactly one cache line, determined by its index bits.</strong> Two addresses with the same index bits will compete for the same line. There's no choice about where to put data — the index is computed from the address and that's where it goes.</p>
+
+  <p>This is the simplest and fastest cache design:</p>
+  <ul>
+    <li><strong>Lookup:</strong> one SRAM read + one comparator. Done in one cycle.</li>
+    <li><strong>No replacement logic:</strong> on a miss, the old line is simply overwritten. No LRU tracking, no victim selection.</li>
+    <li><strong>No associativity circuitry:</strong> no content-addressable memory, no multi-way compare.</li>
+    <li><strong>Hardware cost:</strong> tag RAM + data RAM + one comparator + one valid-bit check. Tiny.</li>
+  </ul>
+
+  <p>The trade-off: <strong>conflict misses</strong>. If two frequently-used addresses happen to have the same index, they'll keep evicting each other. A 2-way set-associative cache would give each address two possible slots, reducing conflicts. We discuss this in section 10, and why we chose direct-mapped anyway in section 16.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="hit">
+  <h2><span class="num">07</span>The hit path — what happens on a cache hit</h2>
+  <p class="lede">The fast path. The CPU asks for an address, the cache has it, and the data is returned within the same cycle.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 320" width="720" height="320" xmlns="http://www.w3.org/2000/svg">
+      <!-- CPU -->
+      <rect class="box-accent" x="20" y="20" width="120" height="40" rx="4"/>
+      <text x="80" y="45" text-anchor="middle" class="ttl">CPU IF stage</text>
+      <text x="80" y="80" class="lbl">PC = 0x2000_1234</text>
+
+      <!-- Step 1: split address -->
+      <path class="arrow" d="M140 40 L200 40"/>
+      <rect class="box" x="200" y="20" width="160" height="60" rx="4"/>
+      <text x="280" y="42" text-anchor="middle" class="small">Split address:</text>
+      <text x="280" y="57" text-anchor="middle" class="small" fill="#60a5fa">tag = 0x20001</text>
+      <text x="280" y="72" text-anchor="middle" class="small" fill="#fbbf24">idx = 0x23</text>
+
+      <!-- Step 2: read arrays -->
+      <path class="arrow" d="M280 80 L280 110"/>
+      <rect class="box-accent" x="180" y="110" width="100" height="40" rx="4"/>
+      <text x="230" y="135" text-anchor="middle" class="small">tag_ram[0x23]</text>
+      <rect class="box-good" x="290" y="110" width="100" height="40" rx="4"/>
+      <text x="340" y="135" text-anchor="middle" class="small">data_ram[...]</text>
+      <rect class="box" x="400" y="110" width="60" height="40" rx="4"/>
+      <text x="430" y="135" text-anchor="middle" class="small">valid[0x23]</text>
+
+      <!-- Step 3: compare -->
+      <path class="arrow" d="M280 150 L280 180"/>
+      <rect class="box-warn" x="200" y="180" width="160" height="50" rx="4"/>
+      <text x="280" y="200" text-anchor="middle" class="small">tag_ram == addr_tag?</text>
+      <text x="280" y="218" text-anchor="middle" class="small">valid == 1?</text>
+      <text x="380" y="205" class="ttl" fill="#6ee7b7">= HIT</text>
+
+      <!-- Step 4: select word -->
+      <path class="arrow-accent" d="M280 230 L280 260"/>
+      <rect class="box-good" x="200" y="260" width="160" height="40" rx="4"/>
+      <text x="280" y="278" text-anchor="middle" class="small">word_mux: data[{idx, word}]</text>
+      <text x="280" y="293" text-anchor="middle" class="small" fill="#6ee7b7">→ output to CPU</text>
+
+      <!-- Timing annotation -->
+      <text x="500" y="50" class="lbl">All of this happens</text>
+      <text x="500" y="68" class="lbl">in ONE clock cycle</text>
+      <text x="500" y="86" class="lbl">(combinational logic)</text>
+
+      <text x="500" y="140" class="lbl">tag_ram and data_ram</text>
+      <text x="500" y="158" class="lbl">are read simultaneously</text>
+
+      <text x="500" y="210" class="lbl">Comparator + AND gate</text>
+      <text x="500" y="228" class="lbl">= a few nanoseconds</text>
+
+      <text x="500" y="280" class="lbl">4:1 mux selects the</text>
+      <text x="500" y="298" class="lbl">right word in the line</text>
+    </svg>
+    <div class="caption">Figure 5 — Hit path. Tag lookup, comparison, and word selection all happen combinationally. No state machine, no waiting. The data is ready before the next clock edge.</div>
+  </div>
+
+  <h3>In Verilog (from our icache.v)</h3>
+  <pre><code><span class="cmt">// Address decode (combinational)</span>
+<span class="kw">wire</span> [<span class="num">19</span>:<span class="num">0</span>] addr_tag  = cpu_addr[<span class="num">31</span>:<span class="num">12</span>];
+<span class="kw">wire</span> [<span class="num">7</span>:<span class="num">0</span>]  addr_idx  = cpu_addr[<span class="num">11</span>:<span class="num">4</span>];
+<span class="kw">wire</span> [<span class="num">1</span>:<span class="num">0</span>]  addr_word = cpu_addr[<span class="num">3</span>:<span class="num">2</span>];
+
+<span class="cmt">// Hit check (combinational)</span>
+<span class="kw">wire</span> hit = valid[addr_idx] && (tag_ram[addr_idx] == addr_tag);
+
+<span class="cmt">// Data output (combinational)</span>
+<span class="kw">assign</span> cpu_data  = data_ram[{addr_idx, addr_word}];
+<span class="kw">assign</span> cpu_ready = (state == S_IDLE) && hit;</code></pre>
+
+  <p>Five lines. That's the entire hit path. No clocks, no states — pure combinational logic. The comparator (<code>==</code>) and the AND gate (<code>&&</code>) are the only "work" being done. Everything else is just wire renaming.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="miss">
+  <h2><span class="num">08</span>The miss path — what happens on a cache miss</h2>
+  <p class="lede">The slow path. The data isn't in the cache. We have to fetch it from SDRAM, store it in the cache, and then the next attempt will hit.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 360" width="720" height="360" xmlns="http://www.w3.org/2000/svg">
+      <!-- Timeline -->
+      <text x="20" y="30" class="ttl">Miss timeline (our I-cache, ~24 cycles total)</text>
+
+      <rect class="box-warn" x="20" y="50" width="140" height="40" rx="4"/>
+      <text x="90" y="68" text-anchor="middle" class="small">IDLE: detect miss</text>
+      <text x="90" y="82" text-anchor="middle" class="small">cpu_ready = 0</text>
+
+      <path class="arrow-warn" d="M160 70 L180 70"/>
+
+      <rect class="box" x="180" y="50" width="140" height="40" rx="4"/>
+      <text x="250" y="68" text-anchor="middle" class="small">MISS_REQ: ask</text>
+      <text x="250" y="82" text-anchor="middle" class="small">arbiter for burst</text>
+
+      <path class="arrow" d="M320 70 L340 70"/>
+
+      <rect class="box-accent" x="340" y="50" width="200" height="40" rx="4"/>
+      <text x="440" y="68" text-anchor="middle" class="small">MISS_FILL: capture 4 words</text>
+      <text x="440" y="82" text-anchor="middle" class="small">from SDRAM response</text>
+
+      <path class="arrow-accent" d="M540 70 L560 70"/>
+
+      <rect class="box-good" x="560" y="50" width="140" height="40" rx="4"/>
+      <text x="630" y="68" text-anchor="middle" class="small">IDLE: set tag+valid</text>
+      <text x="630" y="82" text-anchor="middle" class="small">next cycle → HIT</text>
+
+      <!-- What happens at each stage -->
+      <text x="20" y="130" class="ttl">What happens inside:</text>
+
+      <text x="20" y="160" class="lbl" fill="#fbbf24">1. MISS detected:</text>
+      <text x="30" y="178" class="small">   valid[idx]==0 or tag_ram[idx] != addr_tag. CPU stalls (cpu_ready=0).</text>
+      <text x="30" y="193" class="small">   Pipeline freezes: PC holds, IF/ID holds, later stages drain.</text>
+
+      <text x="20" y="218" class="lbl">2. MISS_REQ:</text>
+      <text x="30" y="236" class="small">   Cache drives sdram_req_valid=1, sdram_req_addr = {addr[22:4], 4'b0000} (line-aligned).</text>
+      <text x="30" y="251" class="small">   Waits for arbiter to assert sdram_req_ready (arbiter may be busy with D-side).</text>
+
+      <text x="20" y="276" class="lbl" fill="#60a5fa">3. MISS_FILL:</text>
+      <text x="30" y="294" class="small">   SDRAM controller fetches the line (4 back-to-back reads from the chip).</text>
+      <text x="30" y="309" class="small">   Each sdram_rsp_valid pulse delivers one word. Cache writes it into data_ram[{idx, cnt}].</text>
+      <text x="30" y="324" class="small">   On sdram_rsp_last (4th word): write tag_ram[idx], set valid[idx]=1, return to IDLE.</text>
+
+      <text x="20" y="349" class="lbl" fill="#6ee7b7">4. Back in IDLE:</text>
+      <text x="30" y="364" class="small">   Same cpu_addr is still presented (CPU was stalled). Now valid && tag matches → HIT. cpu_ready=1.</text>
+    </svg>
+    <div class="caption">Figure 6 — Miss path. The cache FSM orchestrates the fetch from SDRAM. During the entire miss, the CPU is frozen (cpu_ready=0).</div>
+  </div>
+
+  <h3>Why the CPU stalls</h3>
+  <p>The CPU can't execute the next instruction until the current one is fetched. <code>cpu_ready=0</code> tells the pipeline's hazard unit to freeze the PC and the IF/ID register. The later stages (ID, EX, MEM, WB) continue draining their current work — they don't need the missing instruction yet. After ~20 cycles, they've all drained and the entire pipeline is empty, waiting. When the miss resolves and <code>cpu_ready</code> goes high, the pipeline restarts from IF.</p>
+
+  <p class="warn note"><strong>The miss penalty is the single biggest performance cost of caching.</strong> A 95% hit rate with a 1-cycle hit and 24-cycle miss means: <code>0.95 × 1 + 0.05 × 24 = 2.15 cycles average</code>. If you could reduce the miss penalty from 24 to 12 (faster SDRAM, burst-of-4 instead of 4 single reads), you'd get <code>0.95 × 1 + 0.05 × 12 = 1.55 cycles</code> — a 28% speedup overall from halving the miss penalty on only 5% of accesses.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="conflict">
+  <h2><span class="num">09</span>Conflict misses — the direct-mapped weakness</h2>
+  <p class="lede">Two addresses that map to the same cache line will keep evicting each other. This is the only failure mode unique to direct-mapped caches.</p>
+
+  <h3>The pathological case</h3>
+  <pre><code><span class="cmt">// Two addresses with the same index but different tags:</span>
+addr_A = <span class="num">0x2000_1230</span>    <span class="cmt">// tag=0x20001, idx=0x23</span>
+addr_B = <span class="num">0x2001_1230</span>    <span class="cmt">// tag=0x20011, idx=0x23  ← SAME INDEX!</span>
+
+<span class="cmt">// If the code alternates between these two addresses:</span>
+fetch addr_A  → MISS (fill line 0x23 with A's data)
+fetch addr_B  → MISS (evict A, fill with B's data)
+fetch addr_A  → MISS (evict B, fill with A's data)
+fetch addr_B  → MISS (evict A, fill with B's data)
+<span class="cmt">// ... 100% miss rate! Cache is useless despite having 255 empty lines.</span></code></pre>
+
+  <p>This is called <strong>thrashing</strong>. The cache has 256 lines but two addresses fight over one of them, leaving the other 255 completely unused.</p>
+
+  <h3>How common is this in practice?</h3>
+  <p>For instruction fetches: <strong>rare</strong>. Sequential code has sequential addresses with sequential indices. Two distant code regions would need their addresses to differ by exactly a multiple of the cache size (4 KB) to conflict. For Doom's 200 KB code, the chance of two hot loops conflicting is ~5%. And if they do, only those two loops suffer — the rest of the cache works fine.</p>
+
+  <h3>Mitigations</h3>
+  <ul>
+    <li><strong>Bigger cache:</strong> 8 KB instead of 4 KB means the index field is 9 bits (512 lines). Two addresses need to differ by exactly 8 KB to conflict — half as likely.</li>
+    <li><strong>Set-associative:</strong> give each index two (or four) slots. See section 10.</li>
+    <li><strong>Compiler help:</strong> align hot functions to avoid cache-line conflicts (Doom doesn't do this).</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="setassoc">
+  <h2><span class="num">10</span>Set-associative caches</h2>
+  <p class="lede">Give each index multiple slots (ways) to reduce conflict misses. The most common real-world cache design.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 280" width="720" height="280" xmlns="http://www.w3.org/2000/svg">
+      <text x="20" y="30" class="ttl">Direct-mapped (1-way)</text>
+      <text x="380" y="30" class="ttl">2-way set-associative</text>
+
+      <!-- Direct mapped -->
+      <rect class="box" x="20" y="45" width="300" height="25" rx="3"/>
+      <text x="170" y="62" text-anchor="middle" class="small">line 0: [V|tag|data]</text>
+      <rect class="box" x="20" y="75" width="300" height="25" rx="3"/>
+      <text x="170" y="92" text-anchor="middle" class="small">line 1: [V|tag|data]</text>
+      <rect class="box-warn" x="20" y="105" width="300" height="25" rx="3"/>
+      <text x="170" y="122" text-anchor="middle" class="small" fill="#fbbf24">line 2: addr A and B FIGHT HERE</text>
+      <rect class="box" x="20" y="135" width="300" height="25" rx="3"/>
+      <text x="170" y="152" text-anchor="middle" class="small">line 3: [V|tag|data]</text>
+
+      <!-- 2-way -->
+      <rect class="box" x="380" y="45" width="150" height="25" rx="3"/>
+      <rect class="box" x="540" y="45" width="150" height="25" rx="3"/>
+      <text x="455" y="62" text-anchor="middle" class="small">set 0, way 0</text>
+      <text x="615" y="62" text-anchor="middle" class="small">set 0, way 1</text>
+
+      <rect class="box" x="380" y="75" width="150" height="25" rx="3"/>
+      <rect class="box" x="540" y="75" width="150" height="25" rx="3"/>
+      <text x="455" y="92" text-anchor="middle" class="small">set 1, way 0</text>
+      <text x="615" y="92" text-anchor="middle" class="small">set 1, way 1</text>
+
+      <rect class="box-good" x="380" y="105" width="150" height="25" rx="3"/>
+      <rect class="box-good" x="540" y="105" width="150" height="25" rx="3"/>
+      <text x="455" y="122" text-anchor="middle" class="small" fill="#6ee7b7">set 2: A here</text>
+      <text x="615" y="122" text-anchor="middle" class="small" fill="#6ee7b7">set 2: B here</text>
+
+      <rect class="box" x="380" y="135" width="150" height="25" rx="3"/>
+      <rect class="box" x="540" y="135" width="150" height="25" rx="3"/>
+      <text x="455" y="152" text-anchor="middle" class="small">set 3, way 0</text>
+      <text x="615" y="152" text-anchor="middle" class="small">set 3, way 1</text>
+
+      <text x="20" y="190" class="lbl" fill="#fbbf24">Problem: A and B have the same index. Only one slot. They thrash.</text>
+      <text x="380" y="190" class="lbl" fill="#6ee7b7">Solution: two slots per set. A goes in way 0, B goes in way 1. No conflict!</text>
+
+      <text x="20" y="230" class="lbl">Trade-off: 2-way needs 2 comparators (check both tags in parallel),</text>
+      <text x="20" y="248" class="lbl">2× tag RAM read ports, and replacement logic (which way to evict?).</text>
+      <text x="20" y="266" class="lbl">That's more hardware, more M9K blocks, and more complex design.</text>
+    </svg>
+    <div class="caption">Figure 7 — Direct-mapped vs 2-way set-associative. The 2-way design eliminates the conflict between A and B by providing two slots at the same index.</div>
+  </div>
+
+  <h3>Naming convention</h3>
+  <table>
+    <tr><th>Name</th><th>Ways per set</th><th>Sets</th><th>Properties</th></tr>
+    <tr><td>Direct-mapped</td><td>1</td><td>N</td><td>Simplest. No replacement logic. Fastest hit. Most conflict misses.</td></tr>
+    <tr><td>2-way set-associative</td><td>2</td><td>N/2</td><td>2 comparators. Halves conflict misses. Needs LRU tracking.</td></tr>
+    <tr><td>4-way set-associative</td><td>4</td><td>N/4</td><td>4 comparators. Very few conflicts. Standard for L1 caches in real CPUs.</td></tr>
+    <tr><td>Fully associative</td><td>N</td><td>1</td><td>N comparators. Zero conflicts. Impractical for large caches (too many comparators).</td></tr>
+  </table>
+
+  <h3>Why we chose direct-mapped</h3>
+  <p>On the EP4CE6 with only 30 M9K blocks:</p>
+  <ul>
+    <li>A 2-way 4 KB cache needs 2× tag read ports (or a wider tag RAM) and LRU tracking, adding ~2 M9K blocks and ~50 lines of Verilog</li>
+    <li>The conflict miss rate for sequential instruction fetch is already &lt; 5%</li>
+    <li>The SRAM budget is tight — those 2 extra M9K blocks are better used for the VGA palette or audio FIFO</li>
+    <li>The simpler FSM is easier to verify and debug</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="replacement">
+  <h2><span class="num">11</span>Replacement policies</h2>
+  <p class="lede">When the cache is full and a miss occurs, which line do you evict? Direct-mapped caches don't have this problem (there's only one choice), but set-associative caches do.</p>
+
+  <table>
+    <tr><th>Policy</th><th>How it works</th><th>Hardware cost</th><th>Hit rate</th></tr>
+    <tr><td><strong>LRU</strong> (Least Recently Used)</td><td>Evict the line that was accessed longest ago</td><td>Need to track access order across all ways — log2(N!) bits per set</td><td>Best</td></tr>
+    <tr><td><strong>Pseudo-LRU</strong></td><td>Approximate LRU with a binary tree of bits</td><td>N-1 bits per set</td><td>Near-LRU</td></tr>
+    <tr><td><strong>Random</strong></td><td>Pick a random way to evict</td><td>Just an LFSR counter</td><td>Surprisingly close to LRU (~1% worse)</td></tr>
+    <tr><td><strong>FIFO</strong></td><td>Evict the oldest line (first in, first out)</td><td>A pointer per set</td><td>Slightly worse than LRU</td></tr>
+    <tr><td><strong>Direct-mapped (no choice)</strong></td><td>The index determines the only possible slot</td><td>Zero</td><td>N/A (only 1 way)</td></tr>
+  </table>
+
+  <p>Our cache is direct-mapped, so there's no replacement decision. On a miss, the single line at the computed index is overwritten unconditionally. If you later access the evicted address, you'll miss again — but for sequential instruction fetch, this rarely happens.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="writepol">
+  <h2><span class="num">12</span>Write policies</h2>
+  <p class="lede">When the CPU writes data, should the cache update its copy? And should the write go to main memory immediately, or later?</p>
+
+  <p>This section applies to <strong>data caches only</strong>. Our I-cache is read-only (the CPU never writes to its instruction stream), so write policy doesn't apply. But understanding it is essential for the D-cache you might build later.</p>
+
+  <h3>Write-through</h3>
+  <p>Every write goes to <strong>both</strong> the cache and main memory simultaneously. Simple. Memory always has the latest data. But every store instruction stalls waiting for SDRAM.</p>
+
+  <h3>Write-back</h3>
+  <p>Writes go to the cache only. The cache line is marked <strong>dirty</strong>. When the line is eventually evicted (because another address needs the same slot), the dirty data is written back to main memory. Faster for repeated writes to the same address (only one SDRAM write instead of many), but complex: you need a dirty bit per line, a write-back path on eviction, and coherency with other bus masters (DMA, VGA controller).</p>
+
+  <h3>Write-allocate vs no-write-allocate</h3>
+  <ul>
+    <li><strong>Write-allocate:</strong> on a write miss, fetch the line into the cache first, then do the write. The line is now cached for future reads. Common with write-back.</li>
+    <li><strong>No-write-allocate:</strong> on a write miss, write directly to memory, don't bring the line into the cache. Simpler. Common with write-through.</li>
+  </ul>
+
+  <p class="note"><strong>Our design:</strong> no D-cache at all. Stores go directly to SDRAM (or BRAM/MMIO) through the <code>dmem_router</code>. Each store stalls the pipeline for ~10 cycles if it targets SDRAM. This is acceptable for Doom because most stores are to the framebuffer (sequential, no benefit from caching) or the stack (which is in BRAM at 0-cycle latency).</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="coherency">
+  <h2><span class="num">13</span>Coherency — keeping the cache consistent</h2>
+  <p class="lede">If something changes in main memory (another bus master writes, DMA transfers data), the cache might have a stale copy. Coherency protocols prevent the CPU from reading old data.</p>
+
+  <h3>When coherency matters</h3>
+  <ul>
+    <li><strong>Multi-core systems:</strong> Core A writes to address X, Core B has X cached. B's cache is stale. The MESI/MOESI protocol handles this via snooping or directory-based invalidation.</li>
+    <li><strong>DMA:</strong> A DMA controller writes data to SDRAM from a peripheral. The CPU's cache doesn't know. Software must flush or invalidate the affected cache lines before reading.</li>
+    <li><strong>Self-modifying code:</strong> The CPU writes new instructions to memory, then tries to execute them. The I-cache still has the old instructions.</li>
+  </ul>
+
+  <h3>Our situation: no coherency needed</h3>
+  <p>We have a single-core CPU with no DMA. The only thing that writes to SDRAM is the CPU itself (through the D-side path), and the only thing that reads SDRAM through the I-cache is the CPU's instruction fetch. Doom doesn't self-modify code. So:</p>
+  <ol>
+    <li>The bootloader writes Doom's code to SDRAM via D-side stores (uncached — goes directly through dmem_router → SDRAM).</li>
+    <li>The bootloader jumps to SDRAM. The I-cache has never fetched any SDRAM address yet (all valid bits are 0 from reset).</li>
+    <li>The I-cache loads fresh lines on every first access. No stale data possible.</li>
+    <li>Once Doom is running, code is never modified. I-cache lines never become stale.</li>
+  </ol>
+  <p>If we ever added JIT compilation or hot-reloading, we'd need a "flush I-cache" MMIO register to clear all valid bits. One register write, one 256-cycle clear pass. But for Doom, we don't need it.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="hierarchy">
+  <h2><span class="num">14</span>The cache hierarchy — L1, L2, L3</h2>
+  <p class="lede">Real CPUs don't have just one cache. They have a hierarchy of progressively larger, slower caches. Each level catches what the previous level misses.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 240" width="720" height="240" xmlns="http://www.w3.org/2000/svg">
+      <rect class="box-accent" x="260" y="10" width="200" height="40" rx="4"/>
+      <text x="360" y="35" text-anchor="middle" class="ttl">CPU core</text>
+
+      <rect class="box-good" x="120" y="70" width="140" height="35" rx="4"/>
+      <text x="190" y="92" text-anchor="middle" class="small">L1 I-cache: 32 KB</text>
+
+      <rect class="box-good" x="460" y="70" width="140" height="35" rx="4"/>
+      <text x="530" y="92" text-anchor="middle" class="small">L1 D-cache: 32 KB</text>
+
+      <rect class="box-warn" x="200" y="120" width="320" height="35" rx="4"/>
+      <text x="360" y="142" text-anchor="middle" class="small">L2 unified: 256 KB — 4 ns</text>
+
+      <rect class="box" x="120" y="170" width="480" height="35" rx="4"/>
+      <text x="360" y="192" text-anchor="middle" class="small">L3 shared (all cores): 8 MB — 10 ns</text>
+
+      <rect class="box" x="60" y="220" width="600" height="20" rx="3"/>
+      <text x="360" y="235" text-anchor="middle" class="small">Main memory (DRAM): 16 GB — 50 ns</text>
+
+      <path class="arrow" d="M280 50 L200 70"/>
+      <path class="arrow" d="M440 50 L520 70"/>
+      <path class="arrow" d="M190 105 L300 120"/>
+      <path class="arrow" d="M530 105 L420 120"/>
+      <path class="arrow" d="M360 155 L360 170"/>
+      <path class="arrow" d="M360 205 L360 220"/>
+    </svg>
+    <div class="caption">Figure 8 — A typical modern cache hierarchy (Intel/AMD desktop). Each level is bigger and slower. L1 is split into separate instruction and data caches; L2 and L3 are unified (hold both code and data).</div>
+  </div>
+
+  <h3>Our hierarchy (much simpler)</h3>
+  <table>
+    <tr><th>Level</th><th>What</th><th>Size</th><th>Latency</th></tr>
+    <tr><td>L0</td><td>Register file</td><td>32 × 32 bits</td><td>0 cycles (forwarding)</td></tr>
+    <tr><td>L1 I-cache</td><td>Instruction cache</td><td>4 KB</td><td>1 cycle (hit) / ~24 cycles (miss)</td></tr>
+    <tr><td>No D-cache</td><td>—</td><td>—</td><td>—</td></tr>
+    <tr><td>BRAM</td><td>Stack / boot ROM</td><td>12 KB total</td><td>1 cycle</td></tr>
+    <tr><td>SDRAM</td><td>Main memory</td><td>8 MB</td><td>~10 cycles</td></tr>
+  </table>
+  <p>We have only one cache level. Real CPUs have 2-3 levels because the miss penalty of DRAM (50 ns at 3 GHz = 150 cycles) is so severe that even a 256 KB L2 with 10 ns latency saves hundreds of cycles per L1 miss. At our 50 MHz clock, the miss penalty is only 10-24 cycles — manageable with a single level.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="metrics">
+  <h2><span class="num">15</span>Performance metrics</h2>
+
+  <h3>The key numbers</h3>
+  <table>
+    <tr><th>Metric</th><th>Formula</th><th>Our value</th></tr>
+    <tr><td><strong>Hit rate</strong></td><td>hits / total accesses</td><td>~95% (estimated for Doom code)</td></tr>
+    <tr><td><strong>Miss rate</strong></td><td>1 - hit rate</td><td>~5%</td></tr>
+    <tr><td><strong>Hit time</strong></td><td>Cycles to return data on a hit</td><td>1 cycle</td></tr>
+    <tr><td><strong>Miss penalty</strong></td><td>Cycles to fill a line on a miss</td><td>~24 cycles</td></tr>
+    <tr><td><strong>AMAT</strong> (Average Memory Access Time)</td><td>hit_time + miss_rate × miss_penalty</td><td>1 + 0.05 × 24 = <strong>2.2 cycles</strong></td></tr>
+  </table>
+
+  <h3>AMAT — the one number that matters</h3>
+  <p>AMAT tells you the effective cost of every memory access, averaged across hits and misses. Lower is better. Without a cache, every access costs 10 cycles (raw SDRAM). With our cache: 2.2 cycles. That's a <strong>4.5× speedup</strong> from a 4 KB piece of SRAM.</p>
+
+  <h3>What affects each factor</h3>
+  <ul>
+    <li><strong>Hit rate</strong> depends on: cache size, line size, associativity, and workload. Bigger cache = higher hit rate, but diminishing returns.</li>
+    <li><strong>Hit time</strong> depends on: cache access circuitry speed. Direct-mapped is fastest (1 comparator). Higher associativity adds comparators and muxes.</li>
+    <li><strong>Miss penalty</strong> depends on: SDRAM speed, burst efficiency, arbiter contention. We improved this by using BL=2 with 4 back-to-back reads (amortised activate/precharge).</li>
+  </ul>
+
+  <h3>The 3 C's of cache misses</h3>
+  <table>
+    <tr><th>Type</th><th>Cause</th><th>Fix</th></tr>
+    <tr><td><strong>Compulsory</strong> (cold)</td><td>First access to an address — it's never been cached</td><td>Can't fix. Every address misses once. Prefetching can hide the latency.</td></tr>
+    <tr><td><strong>Capacity</strong></td><td>Working set is larger than the cache. Lines get evicted to make room and then needed again.</td><td>Bigger cache.</td></tr>
+    <tr><td><strong>Conflict</strong></td><td>Two addresses map to the same line (direct-mapped) or set (set-associative).</td><td>Higher associativity or bigger cache (more index bits).</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="ouricache">
+  <h2><span class="num">16</span>Our I-cache: design walkthrough</h2>
+  <p class="lede">Now let's look at exactly how our 4 KB I-cache is built, from the Verilog module structure to the storage arrays.</p>
+
+  <h3>Geometry</h3>
+  <table>
+    <tr><th>Parameter</th><th>Value</th><th>Why</th></tr>
+    <tr><td>Total size</td><td class="mono">4 KB</td><td>Fits in 5 M9K blocks, leaves room for other uses</td></tr>
+    <tr><td>Line size</td><td class="mono">16 bytes (4 words)</td><td>Matches SDRAM burst (4 sequential reads)</td></tr>
+    <tr><td>Lines</td><td class="mono">256</td><td>4096 / 16 = 256</td></tr>
+    <tr><td>Associativity</td><td class="mono">Direct-mapped (1 way)</td><td>Simplest, fastest, sufficient for sequential I-fetch</td></tr>
+    <tr><td>Tag width</td><td class="mono">20 bits</td><td>32 - 8 (idx) - 2 (word) - 2 (byte) = 20</td></tr>
+    <tr><td>Index width</td><td class="mono">8 bits</td><td>log2(256) = 8</td></tr>
+    <tr><td>Write policy</td><td class="mono">Read-only</td><td>Instruction cache — CPU never writes instructions</td></tr>
+    <tr><td>Replacement</td><td class="mono">None</td><td>Direct-mapped — evict the only possible line</td></tr>
+  </table>
+
+  <h3>Storage arrays</h3>
+  <pre><code><span class="cmt">// Tag RAM: one 20-bit tag per line</span>
+<span class="kw">reg</span> [<span class="num">19</span>:<span class="num">0</span>] tag_ram [<span class="num">0</span>:<span class="num">255</span>];
+
+<span class="cmt">// Data RAM: 256 lines × 4 words = 1024 entries of 32 bits</span>
+<span class="cmt">// Indexed as {line_index, word_offset} = 10-bit address</span>
+<span class="kw">reg</span> [<span class="num">31</span>:<span class="num">0</span>] data_ram [<span class="num">0</span>:<span class="num">1023</span>];
+
+<span class="cmt">// Valid bits: one per line, stored as an unpacked array</span>
+<span class="kw">reg</span> valid [<span class="num">0</span>:<span class="num">255</span>];</code></pre>
+
+  <p>On the FPGA, Quartus infers <code>data_ram</code> as 4 M9K blocks (1024 × 32 bits) and <code>tag_ram</code> as 1 M9K block (256 × 20 bits). The <code>valid</code> array uses distributed flip-flops (256 bits = 256 FFs, cheap in LUT fabric). Total: <strong>5 M9K blocks</strong>.</p>
+
+  <h3>Interface summary</h3>
+  <table>
+    <tr><th>Port</th><th>Direction</th><th>Width</th><th>Description</th></tr>
+    <tr><td class="mono">cpu_addr</td><td>in</td><td>32</td><td>Address from CPU's IF stage (the PC)</td></tr>
+    <tr><td class="mono">cpu_data</td><td>out</td><td>32</td><td>Instruction word (valid when cpu_ready=1)</td></tr>
+    <tr><td class="mono">cpu_ready</td><td>out</td><td>1</td><td>1 = hit (data valid), 0 = miss (pipeline stalls)</td></tr>
+    <tr><td class="mono">sdram_req_valid</td><td>out</td><td>1</td><td>Request a burst refill from SDRAM arbiter</td></tr>
+    <tr><td class="mono">sdram_req_addr</td><td>out</td><td>23</td><td>Line-aligned byte address (low 4 bits = 0)</td></tr>
+    <tr><td class="mono">sdram_req_ready</td><td>in</td><td>1</td><td>Arbiter accepted the request</td></tr>
+    <tr><td class="mono">sdram_rsp_data</td><td>in</td><td>32</td><td>One word of refill data</td></tr>
+    <tr><td class="mono">sdram_rsp_valid</td><td>in</td><td>1</td><td>Pulse per word (4 total per refill)</td></tr>
+    <tr><td class="mono">sdram_rsp_last</td><td>in</td><td>1</td><td>Pulse on 4th word — refill complete</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="fsm">
+  <h2><span class="num">17</span>Our I-cache: FSM in detail</h2>
+  <p class="lede">Four states. Starts in RESET, moves to IDLE, handles misses through MISS_REQ and MISS_FILL, returns to IDLE.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 300" width="720" height="300" xmlns="http://www.w3.org/2000/svg">
+      <!-- States -->
+      <ellipse cx="140" cy="80" rx="70" ry="28" class="box-warn"/>
+      <text x="140" y="78" text-anchor="middle" class="ttl">S_RESET</text>
+      <text x="140" y="96" text-anchor="middle" class="small">clear valid[0..255]</text>
+
+      <ellipse cx="400" cy="80" rx="70" ry="28" class="box-accent"/>
+      <text x="400" y="78" text-anchor="middle" class="ttl">S_IDLE</text>
+      <text x="400" y="96" text-anchor="middle" class="small">hit or miss?</text>
+
+      <ellipse cx="250" cy="220" rx="70" ry="28" class="box"/>
+      <text x="250" y="218" text-anchor="middle" class="ttl">MISS_REQ</text>
+      <text x="250" y="236" text-anchor="middle" class="small">req_valid=1</text>
+
+      <ellipse cx="550" cy="220" rx="70" ry="28" class="box-good"/>
+      <text x="550" y="218" text-anchor="middle" class="ttl">MISS_FILL</text>
+      <text x="550" y="236" text-anchor="middle" class="small">capture 4 words</text>
+
+      <!-- Transitions -->
+      <path class="arrow-accent" d="M210 80 L330 80"/>
+      <text x="270" y="70" class="small" fill="#6ee7b7">cnt == 255</text>
+
+      <path class="arrow-warn" d="M370 106 Q300 170 280 192"/>
+      <text x="290" y="155" class="small" fill="#fbbf24">!hit</text>
+
+      <path class="arrow" d="M320 220 L480 220"/>
+      <text x="400" y="210" class="small">req_ready</text>
+
+      <path class="arrow-accent" d="M580 194 Q600 140 470 86"/>
+      <text x="570" y="145" class="small" fill="#6ee7b7">rsp_last</text>
+      <text x="570" y="160" class="small" fill="#6ee7b7">set tag+valid</text>
+
+      <!-- Self-loop on IDLE (hit) -->
+      <path d="M440 55 Q480 20 440 55" stroke="var(--accent)" stroke-width="1.5" fill="none" style="stroke-dasharray:3 2"/>
+      <text x="480" y="40" class="small" fill="#6ee7b7">hit → stay</text>
+    </svg>
+    <div class="caption">Figure 9 — I-cache FSM. RESET runs once (256 cycles). IDLE is the steady state. Misses take the MISS_REQ → MISS_FILL → IDLE path (~24 cycles). Hits stay in IDLE (0 extra cycles).</div>
+  </div>
+
+  <h3>State details</h3>
+  <table>
+    <tr><th>State</th><th>Value</th><th>Duration</th><th>What happens</th></tr>
+    <tr><td class="mono">S_RESET</td><td>2'd0</td><td>256 cycles</td><td>Walk <code>reset_cnt</code> from 0 to 255, clearing <code>valid[i]</code> at each step. <code>cpu_ready=0</code> throughout. After 256, transition to IDLE.</td></tr>
+    <tr><td class="mono">S_IDLE</td><td>2'd1</td><td>stays here</td><td>Combinational hit check runs. If hit: <code>cpu_ready=1</code>, data delivered. If miss on SDRAM address: latch <code>miss_tag</code> and <code>miss_idx</code>, set <code>sdram_req_valid=1</code>, go to MISS_REQ.</td></tr>
+    <tr><td class="mono">S_MISS_REQ</td><td>2'd2</td><td>1+ cycles</td><td>Hold <code>sdram_req_valid=1</code> and <code>sdram_req_addr</code> until arbiter asserts <code>sdram_req_ready</code>. Then go to MISS_FILL.</td></tr>
+    <tr><td class="mono">S_MISS_FILL</td><td>2'd3</td><td>~20 cycles</td><td>Each <code>sdram_rsp_valid</code> pulse: write <code>sdram_rsp_data</code> into <code>data_ram[{miss_idx, fill_word_cnt}]</code>, increment <code>fill_word_cnt</code>. On <code>sdram_rsp_last</code>: write <code>tag_ram[miss_idx]</code>, set <code>valid[miss_idx]=1</code>, go to IDLE.</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="hitflow">
+  <h2><span class="num">18</span>Our I-cache: hit flow (cycle by cycle)</h2>
+
+  <pre><code><span class="cmt">// Cycle N: CPU presents address, cache checks combinationally</span>
+cpu_addr = <span class="num">32'h2000_1234</span>
+
+<span class="cmt">// Within the same cycle (combinational):</span>
+addr_tag  = <span class="num">20'h20001</span>     <span class="cmt">// bits [31:12]</span>
+addr_idx  = <span class="num">8'h23</span>         <span class="cmt">// bits [11:4]</span>
+addr_word = <span class="num">2'h1</span>          <span class="cmt">// bits [3:2]</span>
+
+valid[<span class="num">0x23</span>] = <span class="num">1</span>           <span class="cmt">// line is valid</span>
+tag_ram[<span class="num">0x23</span>] = <span class="num">0x20001</span>   <span class="cmt">// matches!</span>
+hit = <span class="num">1</span>
+
+cpu_data = data_ram[{<span class="num">8'h23</span>, <span class="num">2'h1</span>}]  <span class="cmt">// = data_ram[0x8D]</span>
+         = <span class="num">32'h01400113</span>                <span class="cmt">// = ADDI x2, x0, 20</span>
+
+cpu_ready = <span class="num">1</span>            <span class="cmt">// data is valid</span>
+
+<span class="cmt">// Cycle N+1: CPU pipeline latches the instruction in IF/ID</span>
+<span class="cmt">// No stall. No wait. No FSM transition. Just wires.</span></code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="missflow">
+  <h2><span class="num">19</span>Our I-cache: miss flow (cycle by cycle)</h2>
+
+  <pre><code><span class="cmt">// Cycle 0: CPU presents address, miss detected</span>
+cpu_addr = <span class="num">32'h2000_5000</span>
+valid[<span class="num">0x00</span>] = <span class="num">0</span>     <span class="cmt">// line not valid → MISS</span>
+cpu_ready = <span class="num">0</span>        <span class="cmt">// CPU pipeline freezes</span>
+
+<span class="cmt">// Cycle 1: FSM → S_MISS_REQ</span>
+sdram_req_valid = <span class="num">1</span>
+sdram_req_addr  = <span class="num">23'h050000</span>    <span class="cmt">// line-aligned: addr[22:4] || 4'b0000</span>
+
+<span class="cmt">// Cycle 2: Arbiter grants (if D-side not busy)</span>
+sdram_req_ready = <span class="num">1</span>              <span class="cmt">// accepted!</span>
+<span class="cmt">// FSM → S_MISS_FILL</span>
+
+<span class="cmt">// Cycles 3-22: SDRAM controller fetches (ACT + 4× READ + PRE)</span>
+<span class="cmt">// ... internal SDRAM timing ...</span>
+
+<span class="cmt">// Cycle ~10: first word arrives</span>
+sdram_rsp_valid = <span class="num">1</span>,  rsp_data = <span class="num">32'hAAAA_0000</span>
+→ data_ram[{<span class="num">0x00</span>, <span class="num">2'd0</span>}] = <span class="num">0xAAAA_0000</span>
+
+<span class="cmt">// Cycle ~14: second word</span>
+rsp_data = <span class="num">32'hBBBB_1111</span>
+→ data_ram[{<span class="num">0x00</span>, <span class="num">2'd1</span>}] = <span class="num">0xBBBB_1111</span>
+
+<span class="cmt">// Cycle ~18: third word</span>
+rsp_data = <span class="num">32'hCCCC_2222</span>
+
+<span class="cmt">// Cycle ~22: fourth word + rsp_last</span>
+rsp_data = <span class="num">32'hDDDD_3333</span>,  rsp_last = <span class="num">1</span>
+→ tag_ram[<span class="num">0x00</span>]  = <span class="num">20'h20005</span>
+→ valid[<span class="num">0x00</span>]    = <span class="num">1</span>
+<span class="cmt">// FSM → S_IDLE</span>
+
+<span class="cmt">// Cycle ~23: back in IDLE, same address still on cpu_addr</span>
+valid[<span class="num">0x00</span>] = <span class="num">1</span>,  tag matches → HIT
+cpu_ready = <span class="num">1</span>        <span class="cmt">// pipeline resumes</span></code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="pipeline">
+  <h2><span class="num">20</span>Cache and the CPU pipeline</h2>
+  <p class="lede">The cache's <code>cpu_ready</code> signal plugs into the hazard unit's stall logic. When the cache misses, the pipeline freezes.</p>
+
+  <h3>What stalls (I-cache miss)</h3>
+  <ul>
+    <li><strong>PC register:</strong> holds its value — doesn't advance to the next instruction</li>
+    <li><strong>IF/ID pipeline register:</strong> holds its value — the missing instruction hasn't arrived yet</li>
+    <li><strong>ID/EX, EX/MEM, MEM/WB:</strong> continue draining for a few cycles, then they're empty (all NOPs)</li>
+  </ul>
+
+  <h3>What stalls (D-side SDRAM access)</h3>
+  <ul>
+    <li><strong>Everything freezes:</strong> PC, IF/ID, ID/EX, EX/MEM, MEM/WB all hold. The MEM stage is waiting for data from SDRAM; nothing can advance past it.</li>
+  </ul>
+
+  <h3>The hazard unit additions (Plan 3)</h3>
+  <pre><code><span class="cmt">// New stall sources (added to existing load-use and branch logic)</span>
+<span class="kw">wire</span> imem_stall = !imem_ready;                              <span class="cmt">// I-cache miss</span>
+<span class="kw">wire</span> dmem_stall = !dmem_ready && (mem_read || mem_write);    <span class="cmt">// SDRAM D-side</span>
+
+<span class="cmt">// OR'd into existing stall conditions</span>
+<span class="kw">assign</span> stall_pc   = load_use | imem_stall | dmem_stall;
+<span class="kw">assign</span> stall_ifid = load_use | imem_stall | dmem_stall;</code></pre>
+
+  <p>The CPU doesn't know or care that a cache exists. It just sees <code>imem_ready</code> drop, stalls, waits, and resumes when it goes high again. The cache is completely transparent to the CPU's architecture — it's a performance optimization that doesn't change the instruction semantics.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="nocache">
+  <h2><span class="num">21</span>Why we have no D-cache</h2>
+  <p class="lede">We could build a data cache for loads and stores. We chose not to. Here's why.</p>
+
+  <table>
+    <tr><th>Factor</th><th>I-cache</th><th>D-cache (hypothetical)</th></tr>
+    <tr><td>Access pattern</td><td>Sequential (PC increments by 4)</td><td>Random (heap, structs, pointers)</td></tr>
+    <tr><td>Working set</td><td>~200 KB code, hot loops ~4 KB</td><td>~6 MB heap + WAD</td></tr>
+    <tr><td>Expected hit rate</td><td>~95%</td><td>~40-60% (random heap access)</td></tr>
+    <tr><td>Write handling</td><td>None (read-only)</td><td>Needs write-back or write-through + dirty bits</td></tr>
+    <tr><td>Coherency</td><td>None needed</td><td>Framebuffer written by CPU, read by VGA — coherency risk</td></tr>
+    <tr><td>Hardware cost</td><td>5 M9K blocks</td><td>5+ M9K blocks + dirty bits + write-back FSM</td></tr>
+    <tr><td>Speedup</td><td>~4.5× (AMAT: 10 → 2.2 cycles)</td><td>~1.5× (AMAT: 10 → 6.4 cycles at 50% hit rate)</td></tr>
+  </table>
+
+  <p>The I-cache gives a 4.5× speedup for 5 M9K blocks. A D-cache would give ~1.5× for the same cost, plus significant complexity (write policy, dirty bits, potential VGA coherency issues). The ROI isn't there.</p>
+
+  <p>Where Doom's data accesses actually go:</p>
+  <ul>
+    <li><strong>Stack (function calls, locals):</strong> hits BRAM at <code>0x0001_xxxx</code>. Zero cycles. No cache needed.</li>
+    <li><strong>Framebuffer (pixel writes):</strong> sequential, write-only. A write-through D-cache would help but not dramatically — each pixel is written once, never read back by the CPU.</li>
+    <li><strong>Heap (Z_Malloc, WAD data):</strong> random. A 4 KB D-cache on a 6 MB working set would thrash constantly.</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="pitfalls">
+  <h2><span class="num">22</span>Common cache pitfalls</h2>
+
+  <table>
+    <tr><th>Pitfall</th><th>Symptom</th><th>Fix</th></tr>
+    <tr><td><strong>Valid bits not cleared on reset</strong></td><td>Random hits on boot — CPU executes garbage instructions</td><td>Walk valid bits in RESET state. Our cache does this (256 cycles).</td></tr>
+    <tr><td><strong>Tag comparison wrong width</strong></td><td>False hits — multiple addresses "match" the same tag</td><td>Tag must be exactly <code>addr_width - index_bits - offset_bits</code>. Count carefully.</td></tr>
+    <tr><td><strong>Word mux picks wrong word</strong></td><td>Returns wrong instruction from a correct cache line</td><td>Verify <code>data_ram[{idx, word_offset}]</code> indexing. Off-by-one in the concatenation is fatal.</td></tr>
+    <tr><td><strong>Miss fills wrong line</strong></td><td>Data goes into the wrong index — stale data at the correct index, fresh data at the wrong one</td><td>Latch <code>miss_idx</code> from the address when the miss is detected. Don't recompute it from <code>cpu_addr</code> during fill (the CPU might change the address).</td></tr>
+    <tr><td><strong>Refill writes only 3 of 4 words</strong></td><td>Word 3 returns garbage or old data</td><td>Check <code>fill_word_cnt</code> increments correctly and that <code>rsp_last</code> arrives at count=3.</td></tr>
+    <tr><td><strong>cpu_ready asserted during MISS_FILL</strong></td><td>CPU reads partially-filled line — gets stale data for unfilled words</td><td>Only assert <code>cpu_ready</code> in S_IDLE when <code>hit</code> is true. Never in other states.</td></tr>
+    <tr><td><strong>Cache tries to cache non-SDRAM addresses</strong></td><td>BRAM or MMIO accesses get cached — UART status reads return stale values</td><td>Only process addresses where <code>addr[31:28] == 4'h2</code>. Our cache checks this explicitly.</td></tr>
+    <tr><td><strong>Self-modifying code breaks I-cache</strong></td><td>CPU writes new code to SDRAM, executes stale cached copy</td><td>Flush I-cache after code load. Not an issue for Doom (code is loaded before first fetch).</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="glossary">
+  <h2><span class="num">23</span>Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td><strong>Cache</strong></td><td>A small, fast memory that automatically keeps copies of frequently-accessed data from a larger, slower memory.</td></tr>
+    <tr><td><strong>Cache line</strong></td><td>The unit of storage in a cache: a fixed-size block of data (16 bytes in our case) plus a tag and valid bit.</td></tr>
+    <tr><td><strong>Hit</strong></td><td>The requested data is in the cache. Fast (1 cycle).</td></tr>
+    <tr><td><strong>Miss</strong></td><td>The requested data is NOT in the cache. Slow (must fetch from main memory).</td></tr>
+    <tr><td><strong>Hit rate</strong></td><td>Fraction of accesses that hit. Higher is better. 95% is typical for L1 I-cache.</td></tr>
+    <tr><td><strong>Tag</strong></td><td>The upper address bits stored alongside each cache line. Used to check if the line matches the requested address.</td></tr>
+    <tr><td><strong>Index</strong></td><td>The middle address bits that select which cache line (or set) to examine.</td></tr>
+    <tr><td><strong>Valid bit</strong></td><td>1 = this line contains real data. 0 = empty (never filled or invalidated).</td></tr>
+    <tr><td><strong>Eviction</strong></td><td>Removing a cache line to make room for a new one. The old data is lost (I-cache) or written back (D-cache with write-back policy).</td></tr>
+    <tr><td><strong>Refill / Line fill</strong></td><td>Fetching a cache line from main memory after a miss.</td></tr>
+    <tr><td><strong>Direct-mapped</strong></td><td>Each address can go in exactly one cache line. Simplest design, most conflict misses.</td></tr>
+    <tr><td><strong>Set-associative</strong></td><td>Each address can go in one of N lines (N-way). Reduces conflicts at the cost of more comparators.</td></tr>
+    <tr><td><strong>Fully associative</strong></td><td>Any address can go in any line. Zero conflicts but impractical for large caches.</td></tr>
+    <tr><td><strong>LRU</strong></td><td>Least Recently Used — a replacement policy that evicts the line accessed longest ago.</td></tr>
+    <tr><td><strong>AMAT</strong></td><td>Average Memory Access Time = hit_time + miss_rate × miss_penalty. The single number that captures cache performance.</td></tr>
+    <tr><td><strong>Temporal locality</strong></td><td>"Recently accessed data will be accessed again soon." Why keeping data in the cache works.</td></tr>
+    <tr><td><strong>Spatial locality</strong></td><td>"Data near recently accessed data will be accessed soon." Why cache lines are wider than one word.</td></tr>
+    <tr><td><strong>Compulsory miss</strong></td><td>First access to any address — unavoidable.</td></tr>
+    <tr><td><strong>Capacity miss</strong></td><td>Working set exceeds cache size — lines evicted by pressure, not conflict.</td></tr>
+    <tr><td><strong>Conflict miss</strong></td><td>Two addresses compete for the same cache slot (same index, different tags).</td></tr>
+    <tr><td><strong>Write-through</strong></td><td>Writes go to both cache and memory simultaneously.</td></tr>
+    <tr><td><strong>Write-back</strong></td><td>Writes go to cache only; memory updated on eviction.</td></tr>
+    <tr><td><strong>Dirty bit</strong></td><td>Flag per cache line: 1 = line was modified and needs write-back before eviction.</td></tr>
+    <tr><td><strong>Coherency</strong></td><td>Ensuring all observers (cores, DMA, etc.) see consistent data when caches are involved.</td></tr>
+    <tr><td><strong>I-cache</strong></td><td>Instruction cache — caches code fetches. Read-only.</td></tr>
+    <tr><td><strong>D-cache</strong></td><td>Data cache — caches loads and stores. Read/write, needs write policy.</td></tr>
+  </table>
+</section>
+
+<hr>
+<p style="text-align:center;color:var(--muted);font-size:12px;">Cache memory tutorial · risc-doom · 2026-04-13</p>
+</main>
+</div>
+</body>
+</html>
