@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDRAM Controller — Verification Plan</title>
+<style>
+  :root {
+    --bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;
+    --text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;
+    --accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11;
+  }
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+  aside{border-right:1px solid var(--border);background:var(--surface);padding:28px 22px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  aside h1{font-size:17px;margin:0 0 4px;color:var(--accent);font-weight:600}
+  aside .tag{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:24px;display:block}
+  aside ol{list-style:none;padding:0;margin:0;counter-reset:section}
+  aside ol li{counter-increment:section;margin:3px 0}
+  aside ol li a{display:block;padding:6px 10px;color:var(--muted);text-decoration:none;border-radius:4px;font-size:12.5px;transition:all 120ms ease}
+  aside ol li a::before{content:counter(section,decimal-leading-zero);color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}
+  aside ol li a:hover{background:var(--surface-2);color:var(--text)}
+  main{padding:56px 64px 120px;max-width:1000px}
+  .hero{border-bottom:1px solid var(--border);padding-bottom:36px;margin-bottom:48px}
+  .hero h1{font-size:38px;margin:0 0 8px;letter-spacing:-.025em;font-weight:700;background:linear-gradient(135deg,#fff 30%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:var(--muted);font-size:17px;margin:0;max-width:720px}
+  .hero .meta{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}
+  .badge{background:var(--surface-2);border:1px solid var(--border);color:var(--accent);font-size:12px;padding:4px 10px;border-radius:12px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace}
+  .badge.warn{color:var(--warn)}.badge.danger{color:var(--danger)}.badge.muted{color:var(--muted)}
+  section{margin:60px 0;scroll-margin-top:24px}
+  section h2{font-size:28px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  section h2 .num{color:var(--dim);font-family:"SF Mono",monospace;margin-right:14px;font-weight:400;font-size:20px}
+  section .lede{color:var(--muted);font-size:16px;margin:0 0 28px;max-width:720px}
+  section h3{font-size:18px;margin:36px 0 12px;color:var(--accent-2);font-weight:600}
+  section h4{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px;font-weight:600}
+  p{margin:0 0 16px}
+  p.note{background:var(--surface-2);border-left:3px solid var(--accent);padding:14px 18px;border-radius:0 6px 6px 0;font-size:14px}
+  p.warn{border-left-color:var(--warn)}p.danger{border-left-color:var(--danger)}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;color:var(--accent);border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:var(--text)}
+  .kw{color:#c084fc}.num{color:#fbbf24}.cmt{color:var(--dim);font-style:italic}
+  table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:13px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.06em;background:var(--surface)}
+  td.mono{font-family:"SF Mono",monospace}tr:hover td{background:var(--surface)}
+  ul,ol{padding-left:22px}li{margin:6px 0}
+  .prio-crit{color:var(--danger);font-weight:700}.prio-high{color:var(--warn);font-weight:700}.prio-med{color:var(--accent-2)}.prio-low{color:var(--muted)}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}aside{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--border)}main{padding:40px 24px 80px}}
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+  .matrix{display:grid;grid-template-columns:repeat(5,auto);gap:0;border:1px solid var(--border);border-radius:6px;overflow:hidden;width:fit-content;margin:16px 0}
+  .matrix .cell{padding:8px 16px;font-size:12px;font-family:"SF Mono",monospace;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+  .matrix .hdr{background:var(--surface);color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.06em}
+  .matrix .hit{background:#0e2418;color:var(--accent)}.matrix .miss{background:#2a1010;color:var(--danger)}
+  .matrix .na{background:var(--surface-2);color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h1>Verification Plan</h1>
+  <span class="tag">SDRAM Controller · v1.0</span>
+  <ol>
+    <li><a href="#philosophy">Verification philosophy</a></li>
+    <li><a href="#dut">DUT inventory</a></li>
+    <li><a href="#current">Current coverage audit</a></li>
+    <li><a href="#gaps">Identified gaps</a></li>
+    <li><a href="#init">VP-1: Init sequence</a></li>
+    <li><a href="#read">VP-2: Read path</a></li>
+    <li><a href="#write">VP-3: Write path</a></li>
+    <li><a href="#burst">VP-4: Burst reads</a></li>
+    <li><a href="#refresh">VP-5: Refresh</a></li>
+    <li><a href="#timing">VP-6: Timing boundaries</a></li>
+    <li><a href="#addr">VP-7: Address mapping</a></li>
+    <li><a href="#arb">VP-8: Arbiter</a></li>
+    <li><a href="#stress">VP-9: Stress &amp; endurance</a></li>
+    <li><a href="#perf">VP-10: Performance metrics</a></li>
+    <li><a href="#coverage">Coverage goals</a></li>
+    <li><a href="#pitfalls">Common pitfalls</a></li>
+    <li><a href="#runbook">Test runbook</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <h1>Verification Plan</h1>
+  <p class="sub">Professional verification approach for the SDRAM controller, arbiter, and behavioural model. Structured as a verification IP (VIP) methodology adapted for iverilog simulation.</p>
+  <div class="meta">
+    <span class="badge">sdram_ctrl · 23 states</span>
+    <span class="badge">sdram_arbiter · 3 states</span>
+    <span class="badge">sdram_model · 8 assertions</span>
+    <span class="badge warn">10 verification plans</span>
+    <span class="badge muted">~60 test scenarios</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="philosophy">
+  <h2><span class="num">01</span>Verification philosophy</h2>
+  <p class="lede">We can't use SystemVerilog UVM or formal verification — iverilog doesn't support them. But the principles still apply. Here's how we adapt industry practice to our toolchain.</p>
+
+  <h3>The three layers</h3>
+  <table>
+    <tr><th>Layer</th><th>Industry term</th><th>Our implementation</th><th>What it catches</th></tr>
+    <tr><td><strong>1. Passive protocol checker</strong></td><td>Protocol monitor / scoreboard</td><td><code>sdram_model.v</code> with timing assertions</td><td>Any command sequence that violates JEDEC SDR timing. Fires <code>$finish</code> immediately. Every test gets this for free.</td></tr>
+    <tr><td><strong>2. Directed tests</strong></td><td>Targeted test sequences</td><td>Hand-written scenarios in <code>tb_sdram_ctrl.v</code> and wave testbenches</td><td>Specific functional paths: init, single read, write, burst, refresh. Each test has an expected outcome.</td></tr>
+    <tr><td><strong>3. Constrained-random + coverage</strong></td><td>CRT with functional coverage</td><td>The 100-op stress test + coverage monitors</td><td>Combinatorial interactions the directed tests miss. Coverage monitors track what was actually exercised.</td></tr>
+  </table>
+
+  <h3>The golden rule</h3>
+  <p class="warn note"><strong>The model is the oracle.</strong> Every test, directed or random, runs through the timing-asserting <code>sdram_model</code>. If the controller violates any timing parameter, the model fires <code>$finish</code> with a FATAL message. This means we don't need to manually check timing in each test — the model does it automatically. The test only needs to check <em>functional correctness</em> (did the right data come back?).</p>
+
+  <h3>Test independence</h3>
+  <p>Each test scenario must be independent — reset the controller between scenarios, or at minimum return to IDLE with all banks closed. The current testbench runs sequentially in one <code>initial</code> block with waits between tests. This is acceptable for our scale but means a failure in test 3 can cascade to test 4. When adding new tests, always verify they pass in isolation (comment out other tests) before running the full suite.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="dut">
+  <h2><span class="num">02</span>DUT inventory</h2>
+  <p class="lede">What we're verifying, its complexity, and the risk profile.</p>
+
+  <table>
+    <tr><th>Module</th><th>States</th><th>Inputs</th><th>Risk</th><th>Why</th></tr>
+    <tr><td class="mono">sdram_ctrl</td><td>23</td><td>8 request signals + clock/reset</td><td><span class="prio-crit">CRITICAL</span></td><td>Timing violations cause silent data corruption. Bugs here are the hardest to debug on hardware.</td></tr>
+    <tr><td class="mono">sdram_arbiter</td><td>3</td><td>2 client ports + ctrl response</td><td><span class="prio-high">HIGH</span></td><td>Priority inversion or preemption bugs cause deadlock or starvation.</td></tr>
+    <tr><td class="mono">sdram_model</td><td>N/A</td><td>SDRAM pins</td><td><span class="prio-med">MEDIUM</span></td><td>If the model is wrong, all other tests give false confidence. The model must be verified independently.</td></tr>
+    <tr><td class="mono">bram_rom_4k</td><td>0</td><td>addr + clk</td><td><span class="prio-low">LOW</span></td><td>Trivial — one always block. Quartus inference is the real risk, not logic.</td></tr>
+    <tr><td class="mono">bram_data_8k</td><td>0</td><td>2 ports + byte enables</td><td><span class="prio-low">LOW</span></td><td>Byte-enable logic needs a quick directed test; rest is simple.</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="current">
+  <h2><span class="num">03</span>Current coverage audit</h2>
+  <p class="lede">What the existing tests actually exercise, based on the coverage monitors.</p>
+
+  <h3>FSM state coverage: 23/23 (100%)</h3>
+  <p>All 23 states visited at least once. No dead states.</p>
+
+  <h3>FSM transition coverage: 26 unique edges observed</h3>
+  <p>All expected forward-path transitions were taken. The burst loop (READ_D1 → READ) was exercised. No unexpected transitions.</p>
+
+  <h3>Transaction type x bank matrix</h3>
+  <div class="matrix">
+    <div class="cell hdr"></div>
+    <div class="cell hdr">bank 0</div>
+    <div class="cell hdr">bank 1</div>
+    <div class="cell hdr">bank 2</div>
+    <div class="cell hdr">bank 3</div>
+
+    <div class="cell hdr">single read</div>
+    <div class="cell hit">HIT (52)</div>
+    <div class="cell hit">HIT</div>
+    <div class="cell hit">HIT</div>
+    <div class="cell hit">HIT</div>
+
+    <div class="cell hdr">single write</div>
+    <div class="cell hit">HIT (51)</div>
+    <div class="cell hit">HIT</div>
+    <div class="cell hit">HIT</div>
+    <div class="cell hit">HIT</div>
+
+    <div class="cell hdr">burst read</div>
+    <div class="cell miss">MISS</div>
+    <div class="cell miss">MISS</div>
+    <div class="cell hit">HIT (1)</div>
+    <div class="cell miss">MISS</div>
+
+    <div class="cell hdr">refresh</div>
+    <div class="cell hit">HIT (8)</div>
+    <div class="cell na">N/A</div>
+    <div class="cell na">N/A</div>
+    <div class="cell na">N/A</div>
+  </div>
+  <p><strong>10 / 16 bins hit (62.5%).</strong> The 3 burst-read bank misses are real gaps. Refresh is inherently all-banks so the N/A cells are expected.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="gaps">
+  <h2><span class="num">04</span>Identified gaps</h2>
+  <p class="lede">Ranked by risk of masking a real bug on hardware.</p>
+
+  <table>
+    <tr><th>ID</th><th>Gap</th><th>Risk</th><th>Why it matters</th><th>Plan</th></tr>
+    <tr><td class="mono">G1</td><td>Partial byte writes (DQM) never tested</td><td><span class="prio-crit">CRIT</span></td><td>SB/SH instructions use <code>req_be != 4'hF</code>. If DQM polarity is inverted, every sub-word store corrupts adjacent bytes. Silent on full-word tests.</td><td>VP-3</td></tr>
+    <tr><td class="mono">G2</td><td>Burst read only tested on bank 2</td><td><span class="prio-high">HIGH</span></td><td>Bank-dependent address decode bug would be missed. The burst column-increment path (<code>latched_col += 2</code>) could interact differently per bank.</td><td>VP-4</td></tr>
+    <tr><td class="mono">G3</td><td>No BURST-TERMINATE on single reads</td><td><span class="prio-high">HIGH</span></td><td>Controller issues READ with BL=2 mode but doesn't issue BST. The chip will output 2 beats then stop (BL=2), so this is actually correct — but never verified that the model respects BL=2 on reads.</td><td>VP-2</td></tr>
+    <tr><td class="mono">G4</td><td>Refresh during active transaction not tested</td><td><span class="prio-high">HIGH</span></td><td>If <code>refresh_pending</code> asserts while controller is in READ_CL, the next IDLE must serve refresh before the next request. Correctness depends on IDLE checking refresh_pending first.</td><td>VP-5</td></tr>
+    <tr><td class="mono">G5</td><td>Column boundary crossing in burst (col 254 → 256)</td><td><span class="prio-high">HIGH</span></td><td>4-word burst starting at col 252 would increment to col 258, wrapping in an 8-bit field. Chip wraps within the row; controller may produce wrong address.</td><td>VP-7</td></tr>
+    <tr><td class="mono">G6</td><td>Back-to-back requests (pipelining)</td><td><span class="prio-med">MED</span></td><td>Can req_valid be asserted on the same cycle PRE_WAIT finishes? If yes, does the controller latch correctly?</td><td>VP-2</td></tr>
+    <tr><td class="mono">G7</td><td>Read-after-write same address (RAW hazard)</td><td><span class="prio-med">MED</span></td><td>Write to addr X, immediately read addr X. Does the model's storage update in time? Does close-page guarantee the write is committed?</td><td>VP-3</td></tr>
+    <tr><td class="mono">G8</td><td>Long endurance (64+ ms, full refresh cycle)</td><td><span class="prio-med">MED</span></td><td>All 4096 rows must be refreshed within 64 ms. Current test runs ~5000 cycles (100 µs). Need 3.2M cycles to cover one full refresh cycle.</td><td>VP-9</td></tr>
+    <tr><td class="mono">G9</td><td>Model DQM validation missing</td><td><span class="prio-low">LOW</span></td><td>Model writes all 16 bits regardless of DQM. Tests can't catch DQM polarity bugs at the model level — they only verify the controller drives the right pattern.</td><td>VP-3</td></tr>
+    <tr><td class="mono">G10</td><td>Arbiter D-starvation under continuous I-bursts</td><td><span class="prio-low">LOW</span></td><td>If I-cache continuously requests, D should get a chance between bursts. Arbiter design guarantees this (IDLE between every burst), but never tested.</td><td>VP-8</td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="init">
+  <h2><span class="num">05</span>VP-1: Init sequence verification</h2>
+  <p class="lede">Verify the controller's power-up sequence produces the correct command stream.</p>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">I-1</td><td>Init completes within expected cycle count</td><td><code>init_done</code> asserts at cycle ~10014 (±5)</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">I-2</td><td>CKE is low during power-up wait</td><td>Sample <code>sdram_cke</code> during INIT_WAIT → must be 0</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">I-3</td><td>Command sequence order</td><td>Capture all non-NOP commands during init. Must be exactly: PRE(A10=1) → REF → REF → LMR(mode=0x021)</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">I-4</td><td>Mode register value correct</td><td>During LMR, <code>sdram_addr</code> must be <code>13'h021</code> (BL=2, CL=2, sequential)</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">I-5</td><td>No requests accepted before init_done</td><td>Assert <code>req_valid=1</code> during init wait. <code>req_ready</code> must stay 0.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">I-6</td><td>Reset during active transaction</td><td>Start a read, assert <code>rst_n=0</code> mid-transaction, release. Controller must restart init cleanly.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="read">
+  <h2><span class="num">06</span>VP-2: Read path verification</h2>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">R-1</td><td>Single read, known data</td><td>Pre-load model, read, verify <code>rsp_data</code></td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">R-2</td><td>Single read, verify <code>rsp_last=1</code></td><td><code>rsp_last</code> asserted same cycle as <code>rsp_valid</code></td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">R-3</td><td>Read from each bank (0–3)</td><td>4 reads, one per bank, each returns correct data</td><td><span class="badge">done</span> (stress)</td></tr>
+    <tr><td class="mono">R-4</td><td>Read from different rows in same bank</td><td>Two reads: bank 0 row 10, then bank 0 row 20. Close-page handles the row switch.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">R-5</td><td>Read from same row, different columns</td><td>Bank 0 row 10 col 0, then bank 0 row 10 col 4. Verify close-page re-activates correctly.</td><td><span class="badge">done</span> (wave_scenario)</td></tr>
+    <tr><td class="mono">R-6</td><td>Back-to-back reads (pipeline)</td><td>Assert <code>req_valid</code> on the same cycle controller returns to IDLE. Verify no handshake glitch.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">R-7</td><td>Read latency measurement</td><td>Count cycles from <code>req_valid &amp;&amp; req_ready</code> to <code>rsp_valid</code>. Verify = 7 cycles (ACT+2×ACT_W+RD+CL+D0+D1).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">R-8</td><td>Read all-zeros and all-ones addresses</td><td>addr=0x000000, addr=0x7FFFFE. Edge addresses in the 8 MB space.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">R-9</td><td>Read returns 0x0000_0000 from unwritten address</td><td>Model memory is uninitialized (likely 0 or X). Verify controller doesn't produce spurious data.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="write">
+  <h2><span class="num">07</span>VP-3: Write path verification</h2>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">W-1</td><td>Full-word write + readback</td><td>Write 0xCAFEBABE with <code>be=4'hF</code>, read back, verify match</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">W-2</td><td>Byte 0 only (<code>be=4'h1</code>)</td><td>Write 0x000000AA to addr X. Read back. Only byte 0 should change.</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">W-3</td><td>Byte 1 only (<code>be=4'h2</code>)</td><td>Same, byte 1</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">W-4</td><td>Byte 2 only (<code>be=4'h4</code>)</td><td>Same, byte 2 (crosses to second DQ beat)</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">W-5</td><td>Byte 3 only (<code>be=4'h8</code>)</td><td>Same, byte 3</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">W-6</td><td>Halfword low (<code>be=4'h3</code>)</td><td>Write 0x0000BEEF, verify upper 16 bits unchanged</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">W-7</td><td>Halfword high (<code>be=4'hC</code>)</td><td>Write 0xDEAD0000, verify lower 16 bits unchanged</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">W-8</td><td>Read-after-write same address (RAW)</td><td>Write to X, immediately read X (no other ops between). Must return the written value.</td><td><span class="badge danger">gap G7</span></td></tr>
+    <tr><td class="mono">W-9</td><td>Write-after-write same address (WAW)</td><td>Write 0x11111111, then write 0x22222222 to same addr. Read back must return second value.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">W-10</td><td>Verify DQM driven correctly in waveform</td><td>For <code>be=4'h5</code> (bytes 0+2): beat 0 DQM must be <code>2'b10</code>, beat 1 DQM must be <code>2'b10</code></td><td><span class="badge danger">gap G1</span></td></tr>
+  </table>
+
+  <p class="danger note"><strong>G1 is the highest-risk gap.</strong> Every SB/SH instruction in Doom goes through this path. If DQM is wrong, single-byte stores corrupt adjacent bytes — string operations, struct field writes, and framebuffer pixel writes would all silently produce garbage. This must be tested before any software runs on the controller.</p>
+
+  <h4>How to test partial writes against the model</h4>
+  <p>The current model doesn't honour DQM (it always writes full 16 bits). To properly test byte enables, we have two options:</p>
+  <ol>
+    <li><strong>Add DQM support to the model</strong> (recommended): check <code>dqm</code> in the write path and only update the enabled bytes. ~10 lines of code.</li>
+    <li><strong>Pre-load a known pattern, do a partial write, read back, verify only the targeted bytes changed.</strong> This works even without model DQM support, because the read-back goes through the model's storage which was pre-loaded, and the partial write (if DQM is correct on the chip) only overwrites the specified bytes.</li>
+  </ol>
+  <p>Option 2 tests the controller's DQM output but not the model's storage. For simulation it's sufficient — the real chip will honour DQM correctly.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="burst">
+  <h2><span class="num">08</span>VP-4: Burst read verification</h2>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">B-1</td><td>4-word burst, bank 2</td><td>4 sequential words, correct order, rsp_last on word 4</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">B-2</td><td>4-word burst, bank 0</td><td>Same as B-1, different bank</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">B-3</td><td>4-word burst, bank 1</td><td>Same</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">B-4</td><td>4-word burst, bank 3</td><td>Same</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">B-5</td><td>Burst at col 0 (start of row)</td><td>Cols 0,2,4,6</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">B-6</td><td>Burst at col 248 (near end of row)</td><td>Cols 248,250,252,254 — all within row</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">B-7</td><td>Burst at col 252 (crosses row boundary?)</td><td>Cols 252,254,0,2 — what happens when col wraps from 255→0? Chip wraps within row; controller increments <code>latched_col</code> which is 8-bit — will wrap to 0. Verify data is correct.</td><td><span class="badge danger">gap G5</span></td></tr>
+    <tr><td class="mono">B-8</td><td>Burst word count</td><td>Exactly 4 <code>rsp_valid</code> pulses, no more, no less</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">B-9</td><td>Burst latency measurement</td><td>Cycles from req_ready to rsp_last. Expected: ~22 cycles.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">B-10</td><td>Burst then single read (interleave)</td><td>4-word burst, then immediately a single read. Verify burst_cnt resets properly.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="refresh">
+  <h2><span class="num">09</span>VP-5: Refresh verification</h2>
+  <p class="lede">Refresh is invisible to the CPU but catastrophic if wrong. The most insidious class of SDRAM bugs.</p>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">F-1</td><td>Refresh fires during idle</td><td>Wait 780+ cycles, observe REFRESH state in FSM</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">F-2</td><td>Refresh preempts pending request</td><td>Set <code>req_valid=1</code> at the exact cycle <code>refresh_pending</code> rises. Verify refresh goes first.</td><td><span class="badge danger">gap G4</span></td></tr>
+    <tr><td class="mono">F-3</td><td>Refresh doesn't corrupt in-flight transaction</td><td><code>refresh_pending</code> asserts during READ_CL. Transaction must complete normally, then refresh fires.</td><td><span class="badge danger">gap G4</span></td></tr>
+    <tr><td class="mono">F-4</td><td>Refresh interval is correct</td><td>Measure cycles between consecutive REFRESH commands. Must be ~780 (±1).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">F-5</td><td>Back-to-back refreshes</td><td>What if <code>ref_counter</code> overflows because a long transaction delayed refresh? Does a second refresh fire immediately after the first?</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">F-6</td><td><code>req_ready</code> suppressed during refresh</td><td>While in REFRESH/REFRESH_W states, <code>req_ready</code> must be 0 even if <code>req_valid=1</code></td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">F-7</td><td>Full 64 ms refresh cycle (endurance)</td><td>Run 3.2M cycles. Count AUTO-REFRESH commands. Must be ≥ 4096.</td><td><span class="badge danger">gap G8</span></td></tr>
+  </table>
+
+  <p class="warn note"><strong>F-7 is the only test that would catch refresh starvation</strong> — a bug where the controller issues slightly fewer than 4096 refreshes per 64 ms window. This test takes ~64 ms simulated = 3.2M cycles = ~65 seconds of iverilog runtime. Worth running once before FPGA bring-up.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="timing">
+  <h2><span class="num">10</span>VP-6: Timing boundary verification</h2>
+  <p class="lede">Verify the controller meets timing specs exactly — not by accident of excess margin, but by design.</p>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">T-1</td><td>tRCD boundary</td><td>Measure cycles from ACTIVE to READ. Must be ≥ TRCD (2). Verify it's exactly 2, not 3.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">T-2</td><td>tRP boundary</td><td>Measure cycles from PRE to next ACTIVE. Must be ≥ TRP (2).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">T-3</td><td>tRAS boundary</td><td>Measure cycles from ACTIVE to PRE. Must be ≥ TRAS (3).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">T-4</td><td>tDPL boundary</td><td>Measure cycles from last WRITE beat to PRE. Must be ≥ TDPL (2).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">T-5</td><td>tRC boundary</td><td>Measure cycles from ACTIVE to next ACTIVE same bank. Must be ≥ TRC (4).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">T-6</td><td>CAS latency exact</td><td>Measure cycles from READ command to first DQ data. Must be exactly CL=2.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+
+  <p>All of these are already enforced by the model's assertions — if any boundary is violated, the test terminates with FATAL. But the model checks the <em>chip's minimum</em> (e.g., tRCD_MIN=1), not the controller's <em>intended</em> value (tRCD=2). The timing tests verify the controller meets its own design, not just the chip's floor.</p>
+
+  <h3>How to measure</h3>
+  <pre><code><span class="cmt">// In the testbench: timestamp each command</span>
+<span class="kw">integer</span> t_active, t_read, t_pre;
+
+<span class="kw">always</span> @(<span class="kw">posedge</span> clk) <span class="kw">begin</span>
+    <span class="kw">if</span> (dut.state == <span class="num">5'd10</span>)  t_active = $time;  <span class="cmt">// ACTIVE</span>
+    <span class="kw">if</span> (dut.state == <span class="num">5'd12</span>)  t_read   = $time;  <span class="cmt">// READ</span>
+    <span class="kw">if</span> (dut.state == <span class="num">5'd19</span>)  t_pre    = $time;  <span class="cmt">// PRE</span>
+<span class="kw">end</span>
+
+<span class="cmt">// After a read completes:</span>
+check(<span class="str">"tRCD"</span>, (t_read - t_active) / <span class="num">20</span> >= <span class="num">2</span>);  <span class="cmt">// 20 ns per cycle</span>
+check(<span class="str">"tRAS"</span>, (t_pre - t_active) / <span class="num">20</span> >= <span class="num">3</span>);</code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="addr">
+  <h2><span class="num">11</span>VP-7: Address mapping verification</h2>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">A-1</td><td>Address 0x000000 (min)</td><td>bank=0, row=0, col=0. Write/read roundtrip.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">A-2</td><td>Address 0x7FFFFE (max)</td><td>bank=3, row=4095, col=255. Write/read roundtrip.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">A-3</td><td>Bank boundary crossing</td><td>addr=0x1FFFFE (bank 0 last word), then addr=0x200000 (bank 1 first word). Verify they map to different banks.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">A-4</td><td>Row boundary crossing</td><td>Write to row 0 col 254, then row 1 col 0 in same bank. Verify no cross-contamination.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">A-5</td><td>Column wrap in burst (col 252)</td><td>Burst read starting at col 252: words at cols 252, 254, 0, 2. Verify <code>latched_col</code> wraps correctly (8-bit overflow).</td><td><span class="badge danger">gap G5</span></td></tr>
+    <tr><td class="mono">A-6</td><td>Address decode sanity: write to addr X, read from addr X±1</td><td>Write 0xAAAA to addr 0x100. Read addr 0x102 (next word). Must NOT return 0xAAAA.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="arb">
+  <h2><span class="num">12</span>VP-8: Arbiter verification</h2>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">AB-1</td><td>D wins same-cycle</td><td>Both request, D gets grant</td><td><span class="badge">done</span> (36 tests)</td></tr>
+    <tr><td class="mono">AB-2</td><td>Non-preemption of I-burst</td><td>D arrives mid-burst, waits, gets grant after</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">AB-3</td><td>I-only burst</td><td>I alone, full burst completes</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">AB-4</td><td>D-starvation test</td><td>I continuously requests. Between each I-burst grant, is there a cycle where D could be granted? Yes — BUSY_I → IDLE → (D wins if present) → BUSY_D. Verify with alternating requests.</td><td><span class="badge danger">gap G10</span></td></tr>
+    <tr><td class="mono">AB-5</td><td>Arbiter + real controller integration</td><td>Wire arbiter to sdram_ctrl (not mock). Issue I-burst and D-read through the arbiter. Both get correct data.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">AB-6</td><td>Response routing correctness</td><td>D request active: <code>d_rsp_valid</code> fires, <code>i_rsp_valid</code> stays 0 (and vice versa)</td><td><span class="badge">done</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="stress">
+  <h2><span class="num">13</span>VP-9: Stress and endurance testing</h2>
+
+  <h3>Scenarios</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Duration</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">S-1</td><td>100-op random write/read</td><td>~5000 cyc</td><td>Golden dictionary match, no model assertions</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">S-2</td><td>1000-op mixed burst + single</td><td>~50K cyc</td><td>Alternate burst reads and single writes. Golden check for both.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">S-3</td><td>Walking-ones address pattern</td><td>23 writes</td><td>Write unique value to addrs 0x1, 0x2, 0x4, ..., 0x400000. Read all back. Catches address-bit stuck faults.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">S-4</td><td>All-banks interleave</td><td>~200 cyc</td><td>4 rapid-fire reads to banks 0,1,2,3 in sequence. Verify all return correct data.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">S-5</td><td>Full 64 ms endurance run</td><td>3.2M cyc</td><td>Continuous random R/W for 64 ms simulated. Count refreshes (≥4096). Count transactions. No model assertions.</td><td><span class="badge danger">gap G8</span></td></tr>
+    <tr><td class="mono">S-6</td><td>Refresh under load</td><td>~10K cyc</td><td>Continuous back-to-back requests for 2000+ cycles. Refresh must still fire (not starved).</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="perf">
+  <h2><span class="num">14</span>VP-10: Performance metrics</h2>
+  <p class="lede">Not pass/fail — just measuring. Ensures the controller meets the performance targets from the architecture doc.</p>
+
+  <h3>Metrics to measure</h3>
+  <table>
+    <tr><th>Metric</th><th>Expected</th><th>How to measure</th></tr>
+    <tr><td>Single-read latency (req_ready → rsp_valid)</td><td>7 cycles</td><td>Timestamp both events, subtract, divide by 20 ns</td></tr>
+    <tr><td>Single-write latency (req_ready → next req_ready)</td><td>~11 cycles</td><td>Measure IDLE → transaction → IDLE cycle count</td></tr>
+    <tr><td>4-word burst latency (req_ready → rsp_last)</td><td>~22 cycles</td><td>Same method</td></tr>
+    <tr><td>Burst amortised per-word cost</td><td>~5.5 cyc/word</td><td>Total burst cycles / 4</td></tr>
+    <tr><td>Refresh overhead</td><td>0.5%</td><td>Count REFRESH cycles over 100K total cycles. Ratio = refresh_cycles / total_cycles.</td></tr>
+    <tr><td>Peak bandwidth (sustained burst)</td><td>~36 MB/s</td><td>4 words × 4 bytes / (22 cyc × 20 ns) = 36.4 MB/s</td></tr>
+    <tr><td>Effective MIPS contribution</td><td>+0.65 CPI penalty (I-cache miss)</td><td>Combine with I-cache hit-rate model from architecture doc</td></tr>
+  </table>
+
+  <h3>Performance monitor (add to testbench)</h3>
+  <pre><code><span class="kw">integer</span> total_cycles = <span class="num">0</span>;
+<span class="kw">integer</span> idle_cycles  = <span class="num">0</span>;
+<span class="kw">integer</span> refresh_cycles = <span class="num">0</span>;
+<span class="kw">integer</span> read_cycles  = <span class="num">0</span>;
+<span class="kw">integer</span> write_cycles = <span class="num">0</span>;
+
+<span class="kw">always</span> @(<span class="kw">posedge</span> clk) <span class="kw">if</span> (init_done) <span class="kw">begin</span>
+    total_cycles = total_cycles + <span class="num">1</span>;
+    <span class="kw">case</span> (dut.state)
+        <span class="num">5'd9</span>:                idle_cycles    = idle_cycles + <span class="num">1</span>;
+        <span class="num">5'd21</span>, <span class="num">5'd22</span>:        refresh_cycles = refresh_cycles + <span class="num">1</span>;
+        <span class="num">5'd12</span>,<span class="num">5'd13</span>,<span class="num">5'd14</span>,<span class="num">5'd15</span>: read_cycles = read_cycles + <span class="num">1</span>;
+        <span class="num">5'd16</span>,<span class="num">5'd17</span>,<span class="num">5'd18</span>: write_cycles = write_cycles + <span class="num">1</span>;
+    <span class="kw">endcase</span>
+<span class="kw">end</span>
+
+<span class="cmt">// At the end:</span>
+$display(<span class="str">"Utilization: idle=%0d%% read=%0d%% write=%0d%% refresh=%0d%%"</span>,
+    idle_cycles*<span class="num">100</span>/total_cycles,
+    read_cycles*<span class="num">100</span>/total_cycles,
+    write_cycles*<span class="num">100</span>/total_cycles,
+    refresh_cycles*<span class="num">100</span>/total_cycles);</code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="coverage">
+  <h2><span class="num">15</span>Coverage goals</h2>
+
+  <h3>Gate criteria — what must be green before FPGA bring-up</h3>
+  <table>
+    <tr><th>Metric</th><th>Target</th><th>Current</th><th>Status</th></tr>
+    <tr><td>FSM state coverage</td><td>100%</td><td>100% (23/23)</td><td><span class="badge">pass</span></td></tr>
+    <tr><td>FSM transition coverage</td><td>100% of designed edges</td><td>26/26 edges</td><td><span class="badge">pass</span></td></tr>
+    <tr><td>Transaction type × bank</td><td>≥ 13/16 bins (refresh N/A excluded)</td><td>10/16</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Byte-enable patterns</td><td>All 5 key patterns: 0xF, 0x1, 0x2, 0x4, 0x8</td><td>1 of 5</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Address boundaries</td><td>Min, max, bank boundary, row boundary</td><td>0 of 4</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Refresh count in endurance</td><td>≥ 4096 in 64 ms sim</td><td>untested</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Model assertion fires = 0 (across all tests)</td><td>0 FATALs</td><td>0</td><td><span class="badge">pass</span></td></tr>
+    <tr><td>Data integrity (golden match) across stress</td><td>100%</td><td>100%</td><td><span class="badge">pass</span></td></tr>
+  </table>
+
+  <h3>Coverage monitors to add</h3>
+  <ol>
+    <li><strong>Byte-enable coverage:</strong> track which <code>req_be</code> patterns have been exercised. At minimum: 0x1, 0x2, 0x4, 0x8, 0x3, 0xC, 0xF.</li>
+    <li><strong>Address boundary coverage:</strong> bins for min-addr, max-addr, bank-boundary, row-boundary.</li>
+    <li><strong>Refresh interval measurement:</strong> record cycle gap between consecutive REFRESH commands. Flag if any gap exceeds 800 cycles (margin above 780).</li>
+    <li><strong>Latency histograms:</strong> count how many reads complete in exactly N cycles (expect tight distribution around 7).</li>
+  </ol>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="pitfalls">
+  <h2><span class="num">16</span>Common pitfalls</h2>
+  <p class="lede">Bugs seen in real SDRAM controllers and how our verification catches (or would miss) them.</p>
+
+  <table>
+    <tr><th>Pitfall</th><th>Symptom</th><th>Our defense</th><th>Caught?</th></tr>
+    <tr><td><strong>tRP off-by-one</strong></td><td>Random data corruption after row switch</td><td>Model asserts <code>tRP_MIN</code> on every ACTIVE</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>DQM polarity inverted</strong></td><td>SB writes corrupt adjacent bytes</td><td>VP-3 byte-enable tests</td><td><span class="badge danger">not yet</span></td></tr>
+    <tr><td><strong>Column address wrong during READ</strong></td><td>Returns data from wrong column</td><td>Directed reads with known data at known addresses</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>Row address on A[] during READ instead of column</strong></td><td>Reads from (row mod 256) instead of column</td><td>Would show as wrong rsp_data in any directed test</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>Refresh starvation</strong></td><td>Data silently corrupts after 64+ ms of operation</td><td>VP-5 F-7 endurance test</td><td><span class="badge danger">not yet</span></td></tr>
+    <tr><td><strong>Burst column increment wrong</strong></td><td>Burst returns words in wrong order or from wrong addresses</td><td>VP-4 burst tests with known data</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>A10 auto-precharge accidentally set</strong></td><td>Row closes before burst completes</td><td>Model would see PRECHARGE without explicit PRE command — asserts bank-already-closed on next READ</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>CKE stuck low after init</strong></td><td>Chip ignores all commands</td><td>VP-1 I-2 checks CKE transitions</td><td><span class="badge danger">not yet</span></td></tr>
+    <tr><td><strong>DQ tristate conflict</strong></td><td>Controller and chip both drive DQ simultaneously</td><td>Would show as X (unknown) in VCD — visible in wave tests</td><td><span class="badge">yes</span> (waveform)</td></tr>
+    <tr><td><strong>req_ready glitch</strong></td><td>CPU sees phantom handshake, sends half-formed request</td><td>VP-2 R-6 back-to-back test</td><td><span class="badge danger">not yet</span></td></tr>
+  </table>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="runbook">
+  <h2><span class="num">17</span>Test runbook</h2>
+  <p class="lede">The order to run things and how to interpret the output.</p>
+
+  <h3>Quick smoke (30 seconds)</h3>
+  <pre><code>make sim_sdram_model        <span class="cmt"># model sanity, assertion-fire test</span>
+make sim_sdram_ctrl         <span class="cmt"># 10 tests + 100-op stress + coverage report</span>
+make sim_arbiter            <span class="cmt"># 36 arbiter tests</span></code></pre>
+  <p>If any of these fail, stop. Fix the failure before running anything else.</p>
+
+  <h3>Waveform inspection (manual)</h3>
+  <pre><code>make -C sim wave_scenario   <span class="cmt"># multi-read + refresh</span>
+<span class="cmt"># In GTKWave:</span>
+<span class="cmt"># 1. Add dut.state[4:0], right-click → Translate Filter File → sdram_state.txt</span>
+<span class="cmt"># 2. Add cmd (4-bit wire), right-click → Translate Filter File → sdram_cmd.txt</span>
+<span class="cmt"># 3. Add sdram_dq, rsp_data, rsp_valid, sdram_ba, sdram_addr</span>
+<span class="cmt"># 4. Zoom to each readN_start marker and verify the sequence</span></code></pre>
+
+  <h3>Reading the coverage report</h3>
+  <pre><code><span class="cmt"># At the bottom of the sim_sdram_ctrl output:</span>
+
+==============================================================
+  COVERAGE REPORT
+==============================================================
+
+--- FSM State Coverage ---
+  MISS  state 16  WRITE       <span class="cmt">← red flag! WRITE state never entered?</span>
+  Result: 22 / 23 states visited (1 missed)
+
+--- Transaction Type x Bank Coverage ---
+               bank0  bank1  bank2  bank3  total
+  single_read   HIT    HIT    HIT    HIT    52
+  single_write  HIT    HIT    HIT    HIT    51
+  burst_read     -      -     HIT     -      1     <span class="cmt">← only bank 2 hit</span>
+  refresh       HIT     -      -      -      8
+  Result: 10 / 16 type x bank bins hit</code></pre>
+  <p>A <code>MISS</code> in state coverage means a state is unreachable by any test — either a dead state (design issue) or a missing test scenario. Investigate before proceeding.</p>
+  <p>A <code>-</code> in the transaction matrix means that combination was never tested. For burst_read, this is a real gap (G2). For refresh bank1–3, it's expected (refresh is all-banks).</p>
+
+  <h3>Adding a new test</h3>
+  <ol>
+    <li>Add the test in <code>tb_sdram_ctrl.v</code>'s <code>initial</code> block, before the summary</li>
+    <li>Increment <code>total_tests</code></li>
+    <li>Run <code>make sim_sdram_ctrl</code></li>
+    <li>Check: all tests pass, no FATAL from model, coverage report improved</li>
+    <li>Run <code>make sim_suite</code> to verify no regression on existing CPU tests</li>
+  </ol>
+
+  <h3>Interpreting a FATAL</h3>
+  <pre><code>FATAL: tRCD violation on READ bank 0 (cycle 10135, last_act 10134)</code></pre>
+  <p>This means the controller issued a READ command only 1 cycle after ACTIVE, but the model requires at least <code>TRCD_MIN=1</code> cycle gap (counted from the cycle after ACTIVE). The controller's TRCD=2 should prevent this. If you see this: the controller's timer logic has a bug — likely an off-by-one in the ACT_WAIT countdown.</p>
+  <p><strong>To debug:</strong> Open the VCD in GTKWave, find the timestamp from the FATAL message, look at <code>dut.state</code> and <code>dut.timer</code> on the surrounding cycles. The bug will be in the timer decrement or the comparison.</p>
+</section>
+
+<hr>
+<p style="text-align:center;color:var(--muted);font-size:12px;">SDRAM controller verification plan · risc-doom · v1.0</p>
+
+</main>
+</div>
+</body>
+</html>
