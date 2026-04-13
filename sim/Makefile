@@ -137,6 +137,13 @@ icache: tb_icache
 tb_icache: tb_icache.v $(MEM)/icache.v
 	iverilog $(IVFLAGS) -o tb_icache $(MEM)/icache.v tb_icache.v
 
+icache_vp: tb_icache_vp
+	@echo "--- Running I-cache VP tests ---"
+	vvp tb_icache_vp
+
+tb_icache_vp: tb_icache_vp.v $(MEM)/icache.v
+	iverilog $(IVFLAGS) -o tb_icache_vp $(MEM)/icache.v tb_icache_vp.v
+
 # ------------------------------------------------------------------
 #  Router unit tests (imem_router + dmem_router)
 # ------------------------------------------------------------------
