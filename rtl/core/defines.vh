@@ -116,9 +116,9 @@
 //  Memory map
 // ---------------------------------------------------------------------------
 `define ADDR_ROM_BASE   32'h0000_0000
-`define ADDR_ROM_END    32'h0000_3FFF   // 16 KB boot ROM (BRAM)
+`define ADDR_ROM_END    32'h0000_0FFF   // 4 KB boot ROM (bram_rom_4k)
 `define ADDR_BRAM_BASE  32'h0001_0000
-`define ADDR_BRAM_END   32'h0001_FFFF   // 64 KB BRAM  (stack / globals)
+`define ADDR_BRAM_END   32'h0001_1FFF   // 8 KB data BRAM (bram_data_8k)
 `define ADDR_SDRAM_BASE 32'h2000_0000
 `define ADDR_SDRAM_END  32'h207F_FFFF   // 8 MB SDRAM  (Doom heap)
 `define ADDR_UART       32'h4000_0000   // UART TX / STATUS

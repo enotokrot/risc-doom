@@ -125,6 +125,7 @@ module tb_sdram_model;
             we_n  = 0;
             ba    = bank;
             addr  = {2'b00, 1'b0, 2'b00, col};  // A10=0, col in [7:0]
+            dqm   = 2'b00;    // both bytes enabled
             dq_drive = data;
             @(posedge clk);
             #1;                // hold DQ past posedge for model to sample
