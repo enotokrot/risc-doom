@@ -130,7 +130,8 @@ module sdram_model (
     // -------------------------------------------------------------------------
     always @(posedge clk) begin
         if (write_beats_left > 0) begin
-            mem[write_bank][write_row * 256 + write_col] <= dq;
+            if (!dqm[0]) mem[write_bank][write_row * 256 + write_col][ 7:0] <= dq[ 7:0];
+            if (!dqm[1]) mem[write_bank][write_row * 256 + write_col][15:8] <= dq[15:8];
             $display("%0t SDRAM: WRITE-BURST bank=%0d  row=%0d  col=%0d  data=%04h",
                      $time, write_bank, write_row, write_col, dq);
             write_col        <= write_col + 1;
@@ -203,8 +204,9 @@ module sdram_model (
                                  ba, cycle_counter, last_active[ba]);
                         $finish;
                     end
-                    // First beat: write immediately
-                    mem[ba][bank_row[ba] * 256 + addr[7:0]] <= dq;
+                    // First beat: write with DQM masking
+                    if (!dqm[0]) mem[ba][bank_row[ba] * 256 + addr[7:0]][ 7:0] <= dq[ 7:0];
+                    if (!dqm[1]) mem[ba][bank_row[ba] * 256 + addr[7:0]][15:8] <= dq[15:8];
                     // Set up burst for remaining beats
                     write_beats_left <= burst_len - 1;
                     write_bank       <= ba;

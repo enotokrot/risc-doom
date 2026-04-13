@@ -104,6 +104,13 @@ wave_read: tb_wave_read
 tb_wave_read: tb_wave_read.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
 	iverilog $(IVFLAGS) -o tb_wave_read $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_wave_read.v
 
+sdram_vp: tb_sdram_vp
+	@echo "--- Running SDRAM verification plan tests ---"
+	vvp tb_sdram_vp
+
+tb_sdram_vp: tb_sdram_vp.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_sdram_vp $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_sdram_vp.v
+
 wave_scenario: tb_wave_scenario
 	vvp tb_wave_scenario && /opt/homebrew/bin/gtkwave tb_wave_scenario.vcd &
 
