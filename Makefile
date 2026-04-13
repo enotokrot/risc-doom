@@ -14,7 +14,7 @@
 RTL      := rtl/core rtl/memory rtl/peripherals
 IVFLAGS  := -g2012 -Wall -D SIMULATION
 
-.PHONY: sim sim_alu sim_cpu sim_suite sim_sdram_model sim_sdram_ctrl sim_arbiter lint syn pgm clean help
+.PHONY: sim sim_alu sim_cpu sim_suite sim_sdram_model sim_sdram_ctrl sim_arbiter sim_icache sim_routers sim_integrated lint syn pgm clean help
 
 # ------------------------------------------------------------------
 #  Simulation (delegates to sim/Makefile)
@@ -39,6 +39,15 @@ sim_sdram_ctrl:
 
 sim_arbiter:
 	$(MAKE) -C sim arbiter
+
+sim_icache:
+	$(MAKE) -C sim icache
+
+sim_routers:
+	$(MAKE) -C sim routers
+
+sim_integrated:
+	$(MAKE) -C sim integrated
 
 # ------------------------------------------------------------------
 #  Lint — run Verilator on all RTL (aggressive checks)

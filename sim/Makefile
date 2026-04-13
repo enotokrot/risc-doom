@@ -17,7 +17,7 @@ CORE_SRC := $(RTL)/rv32im_alu.v    \
             $(RTL)/rv32im_hazard.v  \
             $(RTL)/rv32im_cpu.v
 
-.PHONY: all alu cpu bytelane sdram_model sdram_ctrl arbiter lint wave_alu wave_cpu wave_bytelane clean help
+.PHONY: all alu cpu bytelane sdram_model sdram_ctrl arbiter icache routers integrated lint wave_alu wave_cpu wave_bytelane clean help
 
 # ------------------------------------------------------------------
 #  Full RV32IM instruction test suite (48 tests)
@@ -128,6 +128,36 @@ tb_arbiter: tb_arbiter.v $(MEM)/sdram_arbiter.v
 	iverilog $(IVFLAGS) -o tb_arbiter $(MEM)/sdram_arbiter.v tb_arbiter.v
 
 # ------------------------------------------------------------------
+#  I-cache unit test
+# ------------------------------------------------------------------
+icache: tb_icache
+	@echo "--- Running I-cache test ---"
+	vvp tb_icache
+
+tb_icache: tb_icache.v $(MEM)/icache.v
+	iverilog $(IVFLAGS) -o tb_icache $(MEM)/icache.v tb_icache.v
+
+# ------------------------------------------------------------------
+#  Router unit tests (imem_router + dmem_router)
+# ------------------------------------------------------------------
+routers: tb_routers
+	@echo "--- Running router tests ---"
+	vvp tb_routers
+
+tb_routers: tb_routers.v $(MEM)/imem_router.v $(MEM)/dmem_router.v
+	iverilog $(IVFLAGS) -o tb_routers $(MEM)/imem_router.v $(MEM)/dmem_router.v tb_routers.v
+
+# ------------------------------------------------------------------
+#  Integrated test (icache + arbiter + controller + model)
+# ------------------------------------------------------------------
+integrated: tb_integrated
+	@echo "--- Running integrated SDRAM+cache test ---"
+	vvp tb_integrated
+
+tb_integrated: tb_integrated.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_integrated $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_integrated.v
+
+# ------------------------------------------------------------------
 #  Waveform viewers (opens GTKWave)
 # ------------------------------------------------------------------
 wave_alu: tb_alu.vcd
@@ -156,8 +186,10 @@ lint:
 # ------------------------------------------------------------------
 clean:
 	rm -f tb_alu tb_cpu tb_suite tb_bytelane tb_sdram_model tb_sdram_ctrl tb_arbiter \
+	     tb_icache tb_routers tb_integrated \
 	     tb_alu.vcd tb_cpu.vcd tb_suite.vcd tb_bytelane.vcd \
-	     tb_sdram_model.vcd tb_sdram_ctrl.vcd tb_arbiter.vcd
+	     tb_sdram_model.vcd tb_sdram_ctrl.vcd tb_arbiter.vcd \
+	     tb_icache.vcd tb_routers.vcd tb_integrated.vcd
 
 # ------------------------------------------------------------------
 #  Help
