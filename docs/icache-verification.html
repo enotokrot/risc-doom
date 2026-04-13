@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I-Cache — Verification Plan</title>
+<style>
+  :root{--bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;--text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;--accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+  aside{border-right:1px solid var(--border);background:var(--surface);padding:28px 22px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  aside h1{font-size:17px;margin:0 0 4px;color:var(--accent);font-weight:600}
+  aside .tag{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:24px;display:block}
+  aside ol{list-style:none;padding:0;margin:0;counter-reset:section}
+  aside ol li{counter-increment:section;margin:3px 0}
+  aside ol li a{display:block;padding:6px 10px;color:var(--muted);text-decoration:none;border-radius:4px;font-size:12.5px;transition:all 120ms ease}
+  aside ol li a::before{content:counter(section,decimal-leading-zero);color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}
+  aside ol li a:hover{background:var(--surface-2);color:var(--text)}
+  main{padding:56px 64px 120px;max-width:1000px}
+  .hero{border-bottom:1px solid var(--border);padding-bottom:36px;margin-bottom:48px}
+  .hero h1{font-size:38px;margin:0 0 8px;letter-spacing:-.025em;font-weight:700;background:linear-gradient(135deg,#fff 30%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:var(--muted);font-size:17px;margin:0;max-width:720px}
+  .hero .meta{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}
+  .badge{background:var(--surface-2);border:1px solid var(--border);color:var(--accent);font-size:12px;padding:4px 10px;border-radius:12px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace}
+  .badge.warn{color:var(--warn)}.badge.danger{color:var(--danger)}.badge.muted{color:var(--muted)}
+  section{margin:60px 0;scroll-margin-top:24px}
+  section h2{font-size:28px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  section h2 .num{color:var(--dim);font-family:"SF Mono",monospace;margin-right:14px;font-weight:400;font-size:20px}
+  section .lede{color:var(--muted);font-size:16px;margin:0 0 28px;max-width:720px}
+  section h3{font-size:18px;margin:36px 0 12px;color:var(--accent-2);font-weight:600}
+  p{margin:0 0 16px}
+  p.note{background:var(--surface-2);border-left:3px solid var(--accent);padding:14px 18px;border-radius:0 6px 6px 0;font-size:14px}
+  p.warn{border-left-color:var(--warn)}p.danger{border-left-color:var(--danger)}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;color:var(--accent);border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:var(--text)}
+  .kw{color:#c084fc}.num{color:#fbbf24}.cmt{color:var(--dim);font-style:italic}
+  table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:13px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.06em;background:var(--surface)}
+  td.mono{font-family:"SF Mono",monospace}tr:hover td{background:var(--surface)}
+  ul,ol{padding-left:22px}li{margin:6px 0}
+  .prio-crit{color:var(--danger);font-weight:700}.prio-high{color:var(--warn);font-weight:700}.prio-med{color:var(--accent-2)}.prio-low{color:var(--muted)}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}aside{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--border)}main{padding:40px 24px 80px}}
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+  .matrix{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:0;border:1px solid var(--border);border-radius:6px;overflow:hidden;width:fit-content;margin:16px 0}
+  .matrix .cell{padding:8px 12px;font-size:12px;font-family:"SF Mono",monospace;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+  .matrix .hdr{background:var(--surface);color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.06em}
+  .matrix .hit{background:#0e2418;color:var(--accent)}.matrix .miss{background:#2a1010;color:var(--danger)}.matrix .na{background:var(--surface-2);color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h1>I-Cache Verification</h1>
+  <span class="tag">Tape-out readiness plan</span>
+  <ol>
+    <li><a href="#strategy">Verification strategy</a></li>
+    <li><a href="#dut">DUT analysis</a></li>
+    <li><a href="#current">Current coverage audit</a></li>
+    <li><a href="#gaps">Gap analysis</a></li>
+    <li><a href="#reset">VP-1: Reset verification</a></li>
+    <li><a href="#hit">VP-2: Hit path</a></li>
+    <li><a href="#miss">VP-3: Miss path</a></li>
+    <li><a href="#conflict">VP-4: Conflict &amp; eviction</a></li>
+    <li><a href="#addr">VP-5: Address boundaries</a></li>
+    <li><a href="#refill">VP-6: Refill protocol</a></li>
+    <li><a href="#integration">VP-7: Integration</a></li>
+    <li><a href="#stress">VP-8: Stress &amp; endurance</a></li>
+    <li><a href="#perf">VP-9: Performance</a></li>
+    <li><a href="#coverage">Coverage goals</a></li>
+    <li><a href="#pitfalls">Pitfall checklist</a></li>
+    <li><a href="#runbook">Test runbook</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <h1>I-Cache Verification</h1>
+  <p class="sub">Comprehensive verification plan for the 4 KB direct-mapped instruction cache. From sanity checks through stress testing to tape-out gate criteria.</p>
+  <div class="meta">
+    <span class="badge">4 FSM states</span>
+    <span class="badge">256 lines &times; 16 B</span>
+    <span class="badge">20 existing tests</span>
+    <span class="badge warn">9 verification plans</span>
+    <span class="badge muted">~80 scenarios</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="strategy">
+  <h2><span class="num">01</span>Verification strategy</h2>
+  <p class="lede">Three layers of defense, same philosophy as the SDRAM controller verification.</p>
+
+  <table>
+    <tr><th>Layer</th><th>What</th><th>Catches</th></tr>
+    <tr><td><strong>1. Passive protocol checker</strong></td><td>The SDRAM model fires <code>$finish</code> on any timing violation. Every integrated test inherits this for free.</td><td>Any burst that violates JEDEC timing — catches cache-to-SDRAM protocol bugs.</td></tr>
+    <tr><td><strong>2. Directed unit tests</strong></td><td>Hand-written scenarios in <code>tb_icache.v</code> with mock SDRAM port. Fast, deterministic, isolates cache FSM.</td><td>Specific functional paths: hit, miss, conflict, eviction, reset.</td></tr>
+    <tr><td><strong>3. Integration + stress</strong></td><td>Full-stack tests through arbiter + controller + model. Random address patterns, long runs.</td><td>Timing interactions, arbiter contention, refresh interference, capacity pressure.</td></tr>
+  </table>
+
+  <p class="note"><strong>Key principle:</strong> The cache is a <em>transparency layer</em> — the CPU should get exactly the same data whether the cache exists or not. Every test verifies: "does the data returned by the cache match what's in SDRAM?" If they ever disagree, the cache has a bug.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="dut">
+  <h2><span class="num">02</span>DUT analysis</h2>
+  <p class="lede">What we're verifying: a 4-state FSM with 3 storage arrays and one combinational hit path.</p>
+
+  <h3>FSM states and transitions</h3>
+  <table>
+    <tr><th>From</th><th>To</th><th>Condition</th><th>Action</th></tr>
+    <tr><td class="mono">S_RESET (0)</td><td class="mono">S_IDLE (1)</td><td><code>reset_cnt == 255</code></td><td>All valid bits cleared</td></tr>
+    <tr><td class="mono">S_IDLE (1)</td><td class="mono">S_IDLE (1)</td><td>hit (stay)</td><td>Data returned, cpu_ready=1</td></tr>
+    <tr><td class="mono">S_IDLE (1)</td><td class="mono">S_MISS_REQ (2)</td><td><code>addr_in_sdram && !hit</code></td><td>Latch miss address, assert req_valid</td></tr>
+    <tr><td class="mono">S_MISS_REQ (2)</td><td class="mono">S_MISS_FILL (3)</td><td><code>sdram_req_ready</code></td><td>Arbiter accepted, start receiving</td></tr>
+    <tr><td class="mono">S_MISS_FILL (3)</td><td class="mono">S_IDLE (1)</td><td><code>sdram_rsp_last</code></td><td>4 words written, tag+valid set</td></tr>
+  </table>
+  <p><strong>5 transitions total.</strong> No illegal transitions possible (2-bit state, 4 states, default goes to S_RESET).</p>
+
+  <h3>Storage arrays</h3>
+  <table>
+    <tr><th>Array</th><th>Size</th><th>Read</th><th>Write</th><th>Risk</th></tr>
+    <tr><td class="mono">tag_ram[0:255]</td><td>256 × 20 bit</td><td>Combinational (hit check)</td><td>On <code>rsp_last</code> in MISS_FILL</td><td>Wrong tag → false hit or permanent miss</td></tr>
+    <tr><td class="mono">data_ram[0:1023]</td><td>1024 × 32 bit</td><td>Combinational (cpu_data)</td><td>On each <code>rsp_valid</code> in MISS_FILL</td><td>Wrong index → wrong word returned</td></tr>
+    <tr><td class="mono">valid[0:255]</td><td>256 × 1 bit</td><td>Combinational (hit check)</td><td>Cleared in RESET, set on <code>rsp_last</code></td><td>Not cleared → stale hits on boot</td></tr>
+  </table>
+
+  <h3>Critical signals</h3>
+  <table>
+    <tr><th>Signal</th><th>Generation</th><th>When wrong</th></tr>
+    <tr><td class="mono">cpu_ready</td><td><code>(state==IDLE) && addr_in_sdram && hit</code></td><td>False ready → CPU gets garbage instruction → crash</td></tr>
+    <tr><td class="mono">cpu_data</td><td><code>data_ram[{addr_idx, addr_word}]</code></td><td>Wrong word → wrong instruction → wrong execution</td></tr>
+    <tr><td class="mono">sdram_req_addr</td><td><code>{cpu_addr[22:4], 4'b0000}</code></td><td>Wrong address → fills wrong data → permanent wrong hits</td></tr>
+    <tr><td class="mono">hit</td><td><code>valid[idx] && (tag[idx] == addr_tag)</code></td><td>False hit → stale data. False miss → unnecessary refill (perf only).</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="current">
+  <h2><span class="num">03</span>Current coverage audit</h2>
+
+  <h3>Existing tests: 20 pass (tb_icache) + 12 pass (tb_integrated)</h3>
+  <table>
+    <tr><th>Test</th><th>Covers</th><th>Level</th></tr>
+    <tr><td>Reset: cpu_ready=0</td><td>Reset assertion</td><td>Unit</td></tr>
+    <tr><td>Reset: valid-clear phase</td><td>256-cycle reset duration</td><td>Unit</td></tr>
+    <tr><td>Reset: FSM leaves S_RESET</td><td>State transition after clear</td><td>Unit</td></tr>
+    <tr><td>Cold miss: req_valid fires</td><td>Miss detection</td><td>Unit</td></tr>
+    <tr><td>Refill: 4 words → hit</td><td>Full refill path</td><td>Unit</td></tr>
+    <tr><td>Same-line: words 0–3</td><td>Word offset mux (all 4)</td><td>Unit</td></tr>
+    <tr><td>Conflict miss: tag change</td><td>Eviction + refill</td><td>Unit</td></tr>
+    <tr><td>Evicted addr misses</td><td>Eviction correctness</td><td>Unit</td></tr>
+    <tr><td>Cold miss (full stack)</td><td>icache → arbiter → ctrl → model</td><td>Integration</td></tr>
+    <tr><td>Same-line hit (full stack)</td><td>Hit after refill through real SDRAM</td><td>Integration</td></tr>
+    <tr><td>Cross-line miss</td><td>Different cache index, new refill</td><td>Integration</td></tr>
+    <tr><td>Cache persistence</td><td>Two lines remain cached simultaneously</td><td>Integration</td></tr>
+  </table>
+
+  <h3>FSM transition coverage</h3>
+  <div class="matrix" style="grid-template-columns:repeat(6,auto)">
+    <div class="cell hdr"></div><div class="cell hdr">RESET</div><div class="cell hdr">IDLE</div><div class="cell hdr">MISS_REQ</div><div class="cell hdr">MISS_FILL</div><div class="cell hdr">Tested?</div>
+    <div class="cell hdr">RESET→</div><div class="cell na">—</div><div class="cell hit">HIT</div><div class="cell na">—</div><div class="cell na">—</div><div class="cell hit">yes</div>
+    <div class="cell hdr">IDLE→</div><div class="cell na">—</div><div class="cell hit">HIT(stay)</div><div class="cell hit">HIT</div><div class="cell na">—</div><div class="cell hit">yes</div>
+    <div class="cell hdr">MISS_REQ→</div><div class="cell na">—</div><div class="cell na">—</div><div class="cell na">—</div><div class="cell hit">HIT</div><div class="cell hit">yes</div>
+    <div class="cell hdr">MISS_FILL→</div><div class="cell na">—</div><div class="cell hit">HIT</div><div class="cell na">—</div><div class="cell na">—</div><div class="cell hit">yes</div>
+  </div>
+  <p>All 5 designed transitions are exercised. 100% FSM transition coverage.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="gaps">
+  <h2><span class="num">04</span>Gap analysis</h2>
+  <p class="lede">What the existing tests don't cover, ranked by risk.</p>
+
+  <table>
+    <tr><th>ID</th><th>Gap</th><th>Risk</th><th>Why</th><th>VP</th></tr>
+    <tr><td class="mono">G1</td><td>Reset during operation</td><td><span class="prio-crit">CRIT</span></td><td>If reset hits during MISS_FILL, the cache might have partially-filled lines with valid bit set. Next access would hit on garbage data.</td><td>VP-1</td></tr>
+    <tr><td class="mono">G2</td><td>Non-SDRAM address handling</td><td><span class="prio-crit">CRIT</span></td><td>If CPU fetches from boot ROM (0x0000_xxxx), cache must NOT assert cpu_ready. The imem_router handles this, but the cache's <code>addr_in_sdram</code> gate must be verified in isolation.</td><td>VP-2</td></tr>
+    <tr><td class="mono">G3</td><td>Boundary indices (idx=0, idx=255)</td><td><span class="prio-high">HIGH</span></td><td>Off-by-one in reset counter or index decode could leave first/last line permanently invalid or map to wrong storage.</td><td>VP-5</td></tr>
+    <tr><td class="mono">G4</td><td>Back-to-back misses (sequential)</td><td><span class="prio-high">HIGH</span></td><td>Miss 1 refills, returns to IDLE, immediately miss 2 fires. Does the FSM reset fill_word_cnt properly? Does the tag from miss 1 leak into miss 2?</td><td>VP-3</td></tr>
+    <tr><td class="mono">G5</td><td>Arbiter delays req_ready</td><td><span class="prio-high">HIGH</span></td><td>If D-side has priority, the I-cache request may wait in MISS_REQ for 20+ cycles. Does the cache hold req_valid and req_addr stable?</td><td>VP-6</td></tr>
+    <tr><td class="mono">G6</td><td>Refill with gaps (rsp_valid not back-to-back)</td><td><span class="prio-high">HIGH</span></td><td>If the SDRAM controller has a refresh between beats, rsp_valid may drop for a few cycles mid-burst. Does fill_word_cnt freeze?</td><td>VP-6</td></tr>
+    <tr><td class="mono">G7</td><td>Tag value verification after refill</td><td><span class="prio-med">MED</span></td><td>Existing tests verify hit/miss behavior but never directly read tag_ram to confirm the stored tag matches the address. If tag_ram is written with stale data, the cache "works" until a conflict miss reveals the bug.</td><td>VP-3</td></tr>
+    <tr><td class="mono">G8</td><td>Word offset on multiple lines</td><td><span class="prio-med">MED</span></td><td>Words 0–3 only tested on one cache line. The {idx, word} concatenation in data_ram indexing could have a bit-ordering bug that only shows on certain indices.</td><td>VP-2</td></tr>
+    <tr><td class="mono">G9</td><td>Capacity pressure (256+ unique lines)</td><td><span class="prio-med">MED</span></td><td>Fill all 256 lines, then access a 257th. Verifies the cache wraps correctly (idx 0 evicted by new addr with idx 0).</td><td>VP-8</td></tr>
+    <tr><td class="mono">G10</td><td>Miss latency measurement</td><td><span class="prio-low">LOW</span></td><td>Integration test measures latency but doesn't verify it's within expected bounds (~20-30 cycles).</td><td>VP-9</td></tr>
+    <tr><td class="mono">G11</td><td>Refresh during miss</td><td><span class="prio-low">LOW</span></td><td>SDRAM refresh fires while the cache is waiting in MISS_FILL. Controller handles this transparently, but never explicitly tested.</td><td>VP-7</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="reset">
+  <h2><span class="num">05</span>VP-1: Reset verification</h2>
+  <p class="lede">The cache must survive any reset, at any time, and come back clean.</p>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">RS-1</td><td>Normal reset: valid bits all cleared</td><td>After 256 cycles, all 256 valid[i] == 0</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">RS-2</td><td>cpu_ready = 0 throughout reset</td><td>Sample every 50 cycles during reset</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">RS-3</td><td>Reset during MISS_REQ</td><td>Assert rst_n=0 while in MISS_REQ. Release. Verify: state returns to S_RESET, valid bits re-cleared, no sdram_req_valid asserted.</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">RS-4</td><td>Reset during MISS_FILL (mid-burst)</td><td>Assert rst_n=0 after receiving 2 of 4 words. Release. Verify: partially-filled line's valid bit is 0. Cache does NOT serve this line as a hit.</td><td><span class="badge danger">gap G1</span></td></tr>
+    <tr><td class="mono">RS-5</td><td>Reset after successful refill, then re-access</td><td>Fill a line, reset, access same address. Must miss again (valid cleared).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">RS-6</td><td>Double reset</td><td>Reset, release for 100 cycles (mid-clear), reset again. Verify clean restart.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+
+  <p class="danger note"><strong>RS-4 is the most critical reset test.</strong> If the cache is mid-fill and reset hits, the sequential block clears <code>valid</code> via the reset clause (<code>!rst_n</code> branch). But the partially-written data in <code>data_ram</code> and <code>tag_ram</code> stays — they have no reset. This is fine because <code>valid=0</code> prevents any hit. But if the valid-clear is broken (e.g., the reset_cnt loop skips this index), the partial line would appear valid with garbage data.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="hit">
+  <h2><span class="num">06</span>VP-2: Hit path verification</h2>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">H-1</td><td>Hit on each word offset (0–3) same line</td><td>All 4 words return correct data, cpu_ready=1</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">H-2</td><td>Hit on word offset 0 across 4 different indices</td><td>idx=0, 1, 128, 255 — all return correct word 0</td><td><span class="badge danger">gap G8</span></td></tr>
+    <tr><td class="mono">H-3</td><td>Hit on word offset 3 across 4 different indices</td><td>Same, verifying the MSBs of the {idx,word} concatenation</td><td><span class="badge danger">gap G8</span></td></tr>
+    <tr><td class="mono">H-4</td><td>Non-SDRAM address: 0x0000_0000 (boot ROM)</td><td>cpu_ready = 0, cache does NOT try to serve it</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">H-5</td><td>Non-SDRAM address: 0x4000_0000 (MMIO)</td><td>cpu_ready = 0</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">H-6</td><td>Non-SDRAM address: 0x1000_0000 (unmapped)</td><td>cpu_ready = 0, no miss triggered (no sdram_req_valid)</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">H-7</td><td>Hit timing: data available same cycle as address</td><td>Set cpu_addr, check cpu_data on same cycle (with #1 settling)</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">H-8</td><td>Rapid address switching (hit → hit → hit)</td><td>Change cpu_addr every cycle across 3 cached lines. cpu_ready stays 1 every cycle.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="miss">
+  <h2><span class="num">07</span>VP-3: Miss path verification</h2>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">M-1</td><td>Cold miss: first access to valid SDRAM addr</td><td>cpu_ready=0, sdram_req_valid asserted</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">M-2</td><td>Refill delivers correct data on re-access</td><td>After refill, same addr hits with correct data</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">M-3</td><td>Back-to-back misses: two different indices</td><td>Miss addr A (idx=10), refill completes, then miss addr B (idx=20). Both end up cached. Verify fill_word_cnt resets.</td><td><span class="badge danger">gap G4</span></td></tr>
+    <tr><td class="mono">M-4</td><td>Back-to-back misses: same index, different tag</td><td>Miss addr A (idx=5, tag=0x20001), refill. Then miss addr B (idx=5, tag=0x20002). Second refill evicts first. Verify A no longer cached.</td><td><span class="badge">done</span> (conflict test)</td></tr>
+    <tr><td class="mono">M-5</td><td>Tag value verification</td><td>After refill, read <code>dut.tag_ram[idx]</code> via hierarchical access. Verify it equals <code>addr[31:12]</code> exactly.</td><td><span class="badge danger">gap G7</span></td></tr>
+    <tr><td class="mono">M-6</td><td>Valid bit verification</td><td>Before refill: <code>dut.valid[idx] == 0</code>. After refill: <code>dut.valid[idx] == 1</code>.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">M-7</td><td>sdram_req_addr is line-aligned</td><td>For addr <code>0x2000_1234</code>, req_addr must be <code>23'h001230</code> (bits [3:0] = 0)</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">M-8</td><td>10 sequential misses (cold boot walk)</td><td>Addresses 0x2000_0000, 0x2000_0010, ..., 0x2000_0090. Each refills correctly. All 10 lines cached simultaneously.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="conflict">
+  <h2><span class="num">08</span>VP-4: Conflict and eviction</h2>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">C-1</td><td>Two addrs same idx, different tag: second evicts first</td><td>After second refill, first addr misses</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">C-2</td><td>Three addrs same idx: A→B→C, only C cached</td><td>A and B both miss after C's refill. C hits.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">C-3</td><td>Thrashing: alternate A and B same idx</td><td>A miss → fill → B miss → fill → A miss → fill. Count misses, verify = 3 (no phantom hits).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">C-4</td><td>Adjacent indices don't interfere</td><td>Fill idx=10 with data X, fill idx=11 with data Y. Verify idx=10 still holds X.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">C-5</td><td>Eviction preserves other lines</td><td>Fill 10 lines (idx 0-9). Evict idx 5 by writing a different tag. Verify idx 0-4 and 6-9 still hit correctly.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="addr">
+  <h2><span class="num">09</span>VP-5: Address boundaries</h2>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">A-1</td><td>First SDRAM address: 0x2000_0000 (idx=0, tag=0x20000)</td><td>Miss → refill → hit on idx 0</td><td><span class="badge">done</span> (integration)</td></tr>
+    <tr><td class="mono">A-2</td><td>Last line index: idx=255</td><td>addr with idx=255 (e.g., 0x2000_0FF0). Miss → refill → hit.</td><td><span class="badge danger">gap G3</span></td></tr>
+    <tr><td class="mono">A-3</td><td>Max SDRAM address: 0x207F_FFF0</td><td>Miss → refill → hit. Tag is 0x207FF.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">A-4</td><td>Just below SDRAM range: 0x1FFF_FFF0</td><td>addr_in_sdram = 0, cpu_ready = 0, no miss triggered</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">A-5</td><td>Just above SDRAM range: 0x3000_0000</td><td>addr_in_sdram = 0, cpu_ready = 0</td><td><span class="badge danger">gap G2</span></td></tr>
+    <tr><td class="mono">A-6</td><td>Tag all-ones: 0xFFFFF (addr 0x2FFFF_xxx)</td><td>Outside 8MB range but addr_in_sdram is true (0x2xxx). Would the req_addr wrap? Verify behavior.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="refill">
+  <h2><span class="num">10</span>VP-6: Refill protocol</h2>
+  <p class="lede">The handshake between the cache and the arbiter/controller. Verify it's robust under non-ideal conditions.</p>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">RF-1</td><td>Normal refill: req_ready on cycle 1</td><td>4 words arrive, cache returns to IDLE</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">RF-2</td><td>Delayed req_ready (arbiter busy with D-side)</td><td>Hold sdram_req_ready=0 for 10 cycles. Verify req_valid stays high, req_addr stays stable.</td><td><span class="badge danger">gap G5</span></td></tr>
+    <tr><td class="mono">RF-3</td><td>Gaps in rsp_valid (refresh between beats)</td><td>Feed word 0, then drop rsp_valid for 5 cycles, then feed words 1-3. Verify fill_word_cnt pauses and all 4 words land correctly.</td><td><span class="badge danger">gap G6</span></td></tr>
+    <tr><td class="mono">RF-4</td><td>rsp_last on wrong beat (beat 2 instead of 3)</td><td>Feed 3 words with rsp_last on word 2. Verify cache writes tag/valid after 3 words. Word 3 in data_ram is stale. This is a controller bug, not a cache bug — but the cache should still recover (returns to IDLE, subsequent hit serves 3 good + 1 stale word). Document behavior.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">RF-5</td><td>req_addr matches line-aligned CPU address</td><td>For cpu_addr=0x2000_567C: req_addr must be 23'h005670 (low 4 bits zeroed).</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="integration">
+  <h2><span class="num">11</span>VP-7: Integration verification</h2>
+  <p class="lede">Full-stack tests through icache → arbiter → sdram_ctrl → sdram_model.</p>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">I-1</td><td>Cold miss through full stack</td><td>Pre-load model, fetch, verify data matches</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">I-2</td><td>Same-line hit after refill</td><td>Second fetch to same line is 1 cycle</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">I-3</td><td>Cross-line miss + refill</td><td>Two cache lines, both correct</td><td><span class="badge">done</span></td></tr>
+    <tr><td class="mono">I-4</td><td>D-side + I-side contention</td><td>D-side read + I-cache miss at the same time. D wins. I waits. Both complete correctly.</td><td><span class="badge danger">gap G5</span></td></tr>
+    <tr><td class="mono">I-5</td><td>Refresh during I-cache miss</td><td>Miss starts, refresh fires mid-fill. Fill still completes (controller handles refresh between bursts).</td><td><span class="badge danger">gap G11</span></td></tr>
+    <tr><td class="mono">I-6</td><td>50 sequential instruction fetches (simulate PC walk)</td><td>Pre-load 50 instructions. Walk cpu_addr through them (PC += 4 each cycle). Count hits vs misses. Verify ~87% hit rate (50 words / 4 words per line = 13 lines, 13 cold misses, 37 hits).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">I-7</td><td>Model assertion zero-count</td><td>All integration tests must finish with 0 SDRAM model FATAL messages</td><td><span class="badge">done</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="stress">
+  <h2><span class="num">12</span>VP-8: Stress and endurance</h2>
+
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Duration</th><th>Check</th><th>Status</th></tr>
+    <tr><td class="mono">S-1</td><td>Fill all 256 lines</td><td>256 misses</td><td>Pre-load 256 × 4 words. Access each line once. All 256 must hit on re-access.</td><td><span class="badge danger">gap G9</span></td></tr>
+    <tr><td class="mono">S-2</td><td>257th line evicts line 0</td><td>1 extra miss</td><td>After S-1, access addr with idx=0 but different tag. Verify line 0 evicted, new data cached.</td><td><span class="badge danger">gap G9</span></td></tr>
+    <tr><td class="mono">S-3</td><td>Random access pattern (1000 fetches)</td><td>~5000 cycles</td><td>Random SDRAM addresses. Count hits and misses. Verify all hits return correct data (compare against model memory).</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">S-4</td><td>Sequential PC walk (10,000 instructions)</td><td>~15K cycles</td><td>Simulate PC walking through 10K instructions. Hit rate should be ~96% (only cold misses on cache-line boundaries). All data correct.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">S-5</td><td>Tight loop simulation</td><td>~500 cycles</td><td>8-instruction loop (2 cache lines) repeated 100 times. After 2 cold misses, remaining 798 should all hit. Verify 100% hit rate after warmup.</td><td><span class="badge warn">new</span></td></tr>
+    <tr><td class="mono">S-6</td><td>Function call pattern</td><td>~200 cycles</td><td>Simulate: sequential code → jump to distant address → return. Three distinct code regions. All three cached correctly.</td><td><span class="badge warn">new</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="perf">
+  <h2><span class="num">13</span>VP-9: Performance metrics</h2>
+
+  <h3>Metrics to measure</h3>
+  <table>
+    <tr><th>Metric</th><th>Expected</th><th>How</th></tr>
+    <tr><td>Cold miss latency (unit test, mock SDRAM)</td><td>~8 cycles (req+fill)</td><td>Timestamp miss detection → cpu_ready</td></tr>
+    <tr><td>Cold miss latency (integration, real SDRAM)</td><td>~24 cycles</td><td>Timestamp miss → cpu_ready through full stack</td></tr>
+    <tr><td>Hit latency</td><td>0 extra cycles (combinational)</td><td>Address change → cpu_ready on same cycle</td></tr>
+    <tr><td>AMAT (sequential code)</td><td>~2.2 cycles</td><td>Total cycles / total fetches over a sequential walk</td></tr>
+    <tr><td>Hit rate (sequential walk)</td><td>~75% (4-word lines, 3 of 4 fetches hit)</td><td>Count hits / total</td></tr>
+    <tr><td>Hit rate (tight loop, after warmup)</td><td>100%</td><td>Count misses after first iteration</td></tr>
+  </table>
+
+  <h3>Performance monitor (add to testbench)</h3>
+  <pre><code><span class="kw">integer</span> perf_hits = <span class="num">0</span>, perf_misses = <span class="num">0</span>, perf_total = <span class="num">0</span>;
+<span class="kw">integer</span> perf_miss_cycles = <span class="num">0</span>;
+<span class="kw">reg</span>     perf_was_ready = <span class="num">0</span>;
+
+<span class="kw">always</span> @(<span class="kw">posedge</span> clk) <span class="kw">begin</span>
+    <span class="kw">if</span> (dut.state == <span class="num">2'd1</span>) <span class="kw">begin</span>  <span class="cmt">// IDLE</span>
+        <span class="kw">if</span> (cpu_ready && !perf_was_ready) <span class="kw">begin</span>
+            perf_hits = perf_hits + <span class="num">1</span>;
+            perf_total = perf_total + <span class="num">1</span>;
+        <span class="kw">end</span>
+    <span class="kw">end</span>
+    <span class="kw">if</span> (dut.state == <span class="num">2'd2</span> || dut.state == <span class="num">2'd3</span>)  <span class="cmt">// MISS_REQ or MISS_FILL</span>
+        perf_miss_cycles = perf_miss_cycles + <span class="num">1</span>;
+    <span class="kw">if</span> (dut.state == <span class="num">2'd2</span> && !perf_was_ready) <span class="kw">begin</span>
+        perf_misses = perf_misses + <span class="num">1</span>;
+        perf_total = perf_total + <span class="num">1</span>;
+    <span class="kw">end</span>
+    perf_was_ready <= cpu_ready;
+<span class="kw">end</span>
+
+<span class="cmt">// At end of test:</span>
+$display(<span class="str">"Hits: %0d  Misses: %0d  Rate: %0d%%  Avg miss: %0d cyc"</span>,
+    perf_hits, perf_misses,
+    perf_hits * <span class="num">100</span> / perf_total,
+    perf_miss_cycles / (perf_misses > <span class="num">0</span> ? perf_misses : <span class="num">1</span>));</code></pre>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="coverage">
+  <h2><span class="num">14</span>Coverage goals</h2>
+
+  <h3>Gate criteria — must pass before CPU integration (Plan 3)</h3>
+  <table>
+    <tr><th>Criterion</th><th>Target</th><th>Current</th><th>Status</th></tr>
+    <tr><td>FSM state coverage</td><td>4/4 states visited</td><td>4/4</td><td><span class="badge">pass</span></td></tr>
+    <tr><td>FSM transition coverage</td><td>5/5 edges taken</td><td>5/5</td><td><span class="badge">pass</span></td></tr>
+    <tr><td>Word offset coverage</td><td>All 4 offsets on ≥ 2 lines</td><td>4/4 on 1 line</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Index boundaries</td><td>idx 0, idx 255 tested</td><td>idx 0 only</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Non-SDRAM address rejection</td><td>≥ 3 non-SDRAM addresses tested</td><td>0</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Back-to-back misses</td><td>≥ 2 sequential miss-refill cycles</td><td>0</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Arbiter delay test</td><td>req_valid held stable ≥ 5 cycles</td><td>untested</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Refill with rsp_valid gaps</td><td>≥ 1 gap-then-resume test</td><td>untested</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Reset during miss</td><td>≥ 1 reset-mid-fill test</td><td>untested</td><td><span class="badge danger">fail</span></td></tr>
+    <tr><td>Data correctness (all tests)</td><td>100%</td><td>100%</td><td><span class="badge">pass</span></td></tr>
+    <tr><td>Integration model assertion count</td><td>0 FATALs</td><td>0</td><td><span class="badge">pass</span></td></tr>
+  </table>
+  <p><strong>4/11 passing.</strong> 7 criteria need new tests before Plan 3.</p>
+
+  <h3>Coverage monitors to add</h3>
+  <ol>
+    <li><strong>Index coverage:</strong> 256-bit vector, one bit per idx accessed. Track % of indices exercised.</li>
+    <li><strong>Word offset × idx cross:</strong> At least verify offsets 0 and 3 on more than one idx.</li>
+    <li><strong>Miss-type counter:</strong> cold miss (valid=0) vs conflict miss (valid=1, tag mismatch). Report counts.</li>
+    <li><strong>Fill word count verification:</strong> assert fill_word_cnt reaches exactly 3 (not 2, not 4) on every miss completion.</li>
+  </ol>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="pitfalls">
+  <h2><span class="num">15</span>Pitfall checklist</h2>
+
+  <table>
+    <tr><th>Pitfall</th><th>Symptom</th><th>Our defense</th><th>Verified?</th></tr>
+    <tr><td><strong>Valid bits not cleared on reset</strong></td><td>Stale hits on boot — CPU executes random instructions</td><td>S_RESET walks 256 valid bits</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>Tag width mismatch</strong></td><td>False hits — two addresses "match" wrong tag</td><td>Tag = addr[31:12] = 20 bits. Geometry: 32 - 8 - 2 - 2 = 20.</td><td><span class="badge">yes</span> (by construction)</td></tr>
+    <tr><td><strong>Word mux bit order</strong></td><td>Returns word 2 when word 1 requested</td><td>data_ram[{idx, word}] — verified on all 4 offsets</td><td><span class="badge">yes</span></td></tr>
+    <tr><td><strong>Miss fills wrong line</strong></td><td>Data at wrong index</td><td>miss_idx latched from addr at miss detection time</td><td><span class="badge warn">verify G7</span></td></tr>
+    <tr><td><strong>cpu_ready during MISS_FILL</strong></td><td>CPU reads partial line</td><td><code>cpu_ready = (state==IDLE) && ...</code> — never true in MISS_FILL</td><td><span class="badge">yes</span> (by construction)</td></tr>
+    <tr><td><strong>Non-SDRAM address cached</strong></td><td>MMIO reads return stale data</td><td><code>addr_in_sdram = (addr[31:28]==4'h2)</code> gates both hit and miss</td><td><span class="badge danger">verify G2</span></td></tr>
+    <tr><td><strong>req_addr not line-aligned</strong></td><td>SDRAM returns wrong 4 words</td><td><code>{cpu_addr[22:4], 4'b0000}</code> masks low bits</td><td><span class="badge warn">verify RF-5</span></td></tr>
+    <tr><td><strong>fill_word_cnt not reset between misses</strong></td><td>Second miss starts writing at word 2 instead of 0</td><td>fill_word_cnt reset to 0 in S_IDLE when miss detected</td><td><span class="badge danger">verify G4</span></td></tr>
+    <tr><td><strong>Partial fill looks valid</strong></td><td>2 of 4 words correct, rest garbage</td><td>valid set ONLY on rsp_last, which fires after all 4 words</td><td><span class="badge">yes</span> (by construction)</td></tr>
+    <tr><td><strong>Self-modifying code stale I-cache</strong></td><td>CPU writes new code, I-cache serves old</td><td>Doom never self-modifies. Bootloader runs from BRAM, not cached.</td><td><span class="badge">N/A</span></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<section id="runbook">
+  <h2><span class="num">16</span>Test runbook</h2>
+
+  <h3>Quick smoke (10 seconds)</h3>
+  <pre><code>make sim_icache          <span class="cmt"># 20 unit tests (mock SDRAM)</span>
+make sim_integrated      <span class="cmt"># 12 full-stack tests</span></code></pre>
+
+  <h3>Full regression (2 minutes)</h3>
+  <pre><code>make sim                 <span class="cmt"># all existing tests</span>
+make sim_icache          <span class="cmt"># cache unit tests</span>
+make sim_routers         <span class="cmt"># router tests</span>
+make sim_integrated      <span class="cmt"># full-stack integration</span>
+make -C sim sdram_vp     <span class="cmt"># SDRAM verification plan (incl. 64ms endurance)</span></code></pre>
+
+  <h3>Interpreting failures</h3>
+  <table>
+    <tr><th>Failure</th><th>Likely cause</th><th>Debug approach</th></tr>
+    <tr><td>cpu_ready=1 when should be 0</td><td>False hit: wrong tag comparison, valid bit not cleared</td><td>Read <code>dut.tag_ram[idx]</code> and <code>dut.valid[idx]</code> in test. Compare against expected.</td></tr>
+    <tr><td>cpu_data wrong value</td><td>Wrong word offset or data_ram indexing</td><td>Print <code>{addr_idx, addr_word}</code> and compare against data_ram contents.</td></tr>
+    <tr><td>cpu_ready stays 0 forever</td><td>FSM stuck in MISS_REQ (arbiter never grants) or MISS_FILL (rsp_valid never comes)</td><td>Check <code>dut.state</code> in the waveform. If stuck in 2 (MISS_REQ), check arbiter. If stuck in 3 (MISS_FILL), check controller/model.</td></tr>
+    <tr><td>SDRAM model FATAL during I-cache test</td><td>Cache issued an invalid SDRAM request (wrong address, wrong timing)</td><td>Read the FATAL message — it says exactly which timing parameter was violated and the cycle count.</td></tr>
+    <tr><td>Test timeout</td><td>Cache never returns to IDLE, or arbiter deadlock</td><td>Open VCD, find where state stopped advancing.</td></tr>
+  </table>
+
+  <h3>Adding a new test</h3>
+  <ol>
+    <li>For cache-only tests: add to <code>tb_icache.v</code>, use the mock SDRAM port</li>
+    <li>For full-stack tests: add to <code>tb_integrated.v</code>, pre-load model memory</li>
+    <li>Run <code>make sim_icache && make sim_integrated</code></li>
+    <li>Check: no failures, no FATAL from model</li>
+    <li>Run <code>make sim</code> to verify no regressions</li>
+  </ol>
+</section>
+
+<hr>
+<p style="text-align:center;color:var(--muted);font-size:12px;">I-Cache verification plan · risc-doom · v1.0</p>
+</main>
+</div>
+</body>
+</html>
