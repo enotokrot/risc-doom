@@ -42,6 +42,7 @@ module tb_cpu;
     // -------------------------------------------------------------------------
     reg [31:0] imem [0:4095];       // 16 KB  — instruction ROM
     reg [31:0] dmem [0:16383];      // 64 KB  — data RAM
+    reg [255:0] prog_file;
 
     initial begin : load_program
         integer i;
@@ -72,8 +73,6 @@ module tb_cpu;
             imem[7] = 32'hFFFF_FE6F; // jal x0, -4
         end
     end
-
-    reg [255:0] prog_file;
 
     // -------------------------------------------------------------------------
     //  CPU instance
