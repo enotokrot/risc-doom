@@ -20,10 +20,12 @@ Build a complete RV32IM 5-stage pipeline CPU from scratch, boot doomgeneric on F
 - 0x5000_0000  VGA framebuffer
 
 ## Status
-- CPU core complete and verified — 48/48 tests pass + 13 byte-lane tests
-- SDRAM behavioural model + controller + arbiter complete (Plan 1 done)
-- New 4KB boot ROM and 8KB data BRAM modules ready
-- Next: I-cache + routers (Plan 2), then CPU integration (Plan 3), then bootloader (Plan 4)
+- CPU core complete and verified — 48/48 tests + 13 byte-lane tests
+- SDRAM subsystem complete: model + controller + arbiter (Plan 1)
+- I-cache (4KB) + imem/dmem routers complete (Plan 2)
+- CPU integration complete: pipeline stalls on cache miss / SDRAM access (Plan 3)
+- First RV32IM program runs from SDRAM through I-cache — 5/5 system test passes
+- Next: UART bootloader (Plan 4)
 - VGA controller: after Plan 4
 - Target software: doomgeneric (RV32IM cross-compiled)
 
@@ -45,6 +47,14 @@ Build a complete RV32IM 5-stage pipeline CPU from scratch, boot doomgeneric on F
 ## Commands
 make sim_suite       # run all 48 CPU tests
 make sim_alu         # ALU unit tests
+make sim_cpu         # CPU smoke test
+make sim_sdram_model # SDRAM model test
+make sim_sdram_ctrl  # SDRAM controller (10 tests + stress)
+make sim_arbiter     # arbiter (36 tests)
+make sim_icache      # I-cache unit (20 tests)
+make sim_routers     # router tests (32 tests)
+make sim_integrated  # cache → SDRAM integration (12 tests)
+make -C sim top_sdram # full system: CPU runs from SDRAM (5 tests)
 make sim_cpu         # CPU smoke test
 make sim_sdram_model # SDRAM behavioural model test
 make sim_sdram_ctrl  # SDRAM controller test (10 tests incl stress)
