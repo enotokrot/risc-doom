@@ -17,7 +17,7 @@ CORE_SRC := $(RTL)/rv32im_alu.v    \
             $(RTL)/rv32im_hazard.v  \
             $(RTL)/rv32im_cpu.v
 
-.PHONY: all alu cpu bytelane sdram_model sdram_ctrl arbiter icache routers integrated lint wave_alu wave_cpu wave_bytelane clean help
+.PHONY: all alu cpu bytelane sdram_model sdram_ctrl arbiter icache routers integrated top_sdram lint wave_alu wave_cpu wave_bytelane clean help
 
 # ------------------------------------------------------------------
 #  Full RV32IM instruction test suite (48 tests)
@@ -165,6 +165,16 @@ tb_integrated: tb_integrated.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdr
 	iverilog $(IVFLAGS) -o tb_integrated $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_integrated.v
 
 # ------------------------------------------------------------------
+#  Full system test (CPU + SDRAM)
+# ------------------------------------------------------------------
+top_sdram: tb_top_sdram
+	@echo "--- Running full system test (CPU + SDRAM) ---"
+	vvp tb_top_sdram
+
+tb_top_sdram: tb_top_sdram.v $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_top_sdram $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_top_sdram.v
+
+# ------------------------------------------------------------------
 #  Waveform viewers (opens GTKWave)
 # ------------------------------------------------------------------
 wave_alu: tb_alu.vcd
@@ -193,10 +203,10 @@ lint:
 # ------------------------------------------------------------------
 clean:
 	rm -f tb_alu tb_cpu tb_suite tb_bytelane tb_sdram_model tb_sdram_ctrl tb_arbiter \
-	     tb_icache tb_routers tb_integrated \
+	     tb_icache tb_routers tb_integrated tb_top_sdram \
 	     tb_alu.vcd tb_cpu.vcd tb_suite.vcd tb_bytelane.vcd \
 	     tb_sdram_model.vcd tb_sdram_ctrl.vcd tb_arbiter.vcd \
-	     tb_icache.vcd tb_routers.vcd tb_integrated.vcd
+	     tb_icache.vcd tb_routers.vcd tb_integrated.vcd tb_top_sdram.vcd
 
 # ------------------------------------------------------------------
 #  Help
