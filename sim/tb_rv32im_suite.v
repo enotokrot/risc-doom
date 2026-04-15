@@ -45,6 +45,7 @@ module tb_rv32im_suite;
 
     rv32im_cpu dut (
         .clk(clk), .rst_n(rst_n),
+        .imem_ready(1'b1), .dmem_ready(1'b1),
         .imem_addr(imem_addr), .imem_data(imem_data),
         .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata),
         .dmem_we(dmem_we), .dmem_re(dmem_re), .dmem_rdata(dmem_rdata),

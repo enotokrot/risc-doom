@@ -110,13 +110,15 @@ module top (
     wire [31:0] dmem_wdata;
     wire [3:0]  dmem_we;
     wire        dmem_re;
-    wire [31:0] dmem_rdata;
+    reg  [31:0] dmem_rdata;
     wire [31:0] dbg_pc;
     wire        trap, halt;
 
     rv32im_cpu u_cpu (
         .clk        (clk_cpu),
         .rst_n      (rst_n),
+        .imem_ready (1'b1),
+        .dmem_ready (1'b1),
         .imem_addr  (imem_addr),
         .imem_data  (imem_data),
         .dmem_addr  (dmem_addr),

@@ -100,6 +100,8 @@ module tb_cpu;
     rv32im_cpu dut (
         .clk        (clk),
         .rst_n      (rst_n),
+        .imem_ready (1'b1),
+        .dmem_ready (1'b1),
         .imem_addr  (imem_addr),
         .imem_data  (imem_data),
         .dmem_addr  (dmem_addr),
