@@ -19,6 +19,10 @@ module rv32im_cpu (
     input  wire        clk,
     input  wire        rst_n,
 
+    // ---- Memory-ready signals (from memory subsystem) --------------------
+    input  wire        imem_ready,
+    input  wire        dmem_ready,
+
     // ---- Instruction memory (async / combinational read) -----------------
     output wire [31:0] imem_addr,      // byte address (PC)
     input  wire [31:0] imem_data,      // instruction word
@@ -49,6 +53,7 @@ module rv32im_cpu (
 
     wire stall_pc, stall_if_id;
     wire flush_if_id, flush_id_ex;
+    wire stall_idex, stall_exmem, stall_memwb;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n)
@@ -178,7 +183,7 @@ module rv32im_cpu (
             idex_jump        <= NOP_JUMP;
             idex_is_jalr     <= 1'b0;
             idex_ecall       <= 1'b0;
-        end else begin
+        end else if (!stall_idex) begin
             idex_pc          <= ifid_pc;
             idex_rs1_data    <= id_rs1_data;
             idex_rs2_data    <= id_rs2_data;
@@ -199,6 +204,7 @@ module rv32im_cpu (
             idex_is_jalr     <= id_is_jalr;
             idex_ecall       <= id_ecall;
         end
+        // implicit else: hold current values (stall)
     end
 
     // =========================================================================
@@ -237,6 +243,9 @@ module rv32im_cpu (
         // Control hazard inputs resolved below
         .branch_taken  (ex_branch_taken),
         .jump          (idex_jump),
+        // Memory-ready
+        .imem_ready    (imem_ready),
+        .dmem_ready    (dmem_ready),
         // Forwarding outputs
         .fwd_a         (fwd_a),
         .fwd_b         (fwd_b),
@@ -244,7 +253,10 @@ module rv32im_cpu (
         .stall_pc      (stall_pc),
         .stall_if_id   (stall_if_id),
         .flush_id_ex   (flush_id_ex),
-        .flush_if_id   (flush_if_id)
+        .flush_if_id   (flush_if_id),
+        .stall_idex    (stall_idex),
+        .stall_exmem   (stall_exmem),
+        .stall_memwb   (stall_memwb)
     );
 
     // ---- Operand A (rs1 or PC) with forwarding ---------------------------
@@ -330,7 +342,7 @@ module rv32im_cpu (
             exmem_mem_funct3   <= 3'd0;
             exmem_pc_plus4     <= 32'd0;
             exmem_ecall        <= 1'b0;
-        end else begin
+        end else if (!stall_exmem) begin
             exmem_alu_result_r <= ex_alu_result;
             exmem_rs2_data     <= rs2_fwd;       // forwarded value for stores
             exmem_rd_addr_r    <= idex_rd_addr;
@@ -384,22 +396,20 @@ module rv32im_cpu (
     assign dmem_re    = exmem_mem_read;
 
     // ---- Read data sign / zero extension ---------------------------------
-    // dmem_rdata is a raw 32-bit word; extract and extend the right byte/half
+    // dmem_rdata is a raw 32-bit word; shift to the correct byte lane first,
+    // then sign/zero-extend to 32 bits.
     reg [31:0] mem_rdata_ext;
+    wire [31:0] dmem_rdata_shifted = dmem_rdata >> (exmem_alu_result[1:0] * 8);
 
     always @(*) begin
         case (exmem_mem_funct3)
-            `F3_LB:  mem_rdata_ext = {{24{dmem_rdata[7]}},  dmem_rdata[7:0]};
-            `F3_LH:  mem_rdata_ext = {{16{dmem_rdata[15]}}, dmem_rdata[15:0]};
+            `F3_LB:  mem_rdata_ext = {{24{dmem_rdata_shifted[7]}},  dmem_rdata_shifted[7:0]};
+            `F3_LH:  mem_rdata_ext = {{16{dmem_rdata_shifted[15]}}, dmem_rdata_shifted[15:0]};
             `F3_LW:  mem_rdata_ext = dmem_rdata;
-            `F3_LBU: mem_rdata_ext = {24'd0, dmem_rdata[7:0]};
-            `F3_LHU: mem_rdata_ext = {16'd0, dmem_rdata[15:0]};
+            `F3_LBU: mem_rdata_ext = {24'd0, dmem_rdata_shifted[7:0]};
+            `F3_LHU: mem_rdata_ext = {16'd0, dmem_rdata_shifted[15:0]};
             default: mem_rdata_ext = dmem_rdata;
         endcase
-        // TODO: for sub-word loads the byte must be selected from the
-        // correct lane using dmem_addr[1:0].  This works correctly when the
-        // DMEM returns the full word aligned and the lane shift is done here.
-        // The SDRAM controller will need to handle this properly.
     end
 
     // ---- MEM/WB pipeline register ----------------------------------------
@@ -420,7 +430,7 @@ module rv32im_cpu (
             memwb_result_src  <= `RES_ALU;
             memwb_pc_plus4    <= 32'd0;
             memwb_ecall       <= 1'b0;
-        end else begin
+        end else if (!stall_memwb) begin
             memwb_alu_result  <= exmem_alu_result;
             memwb_mem_rdata   <= mem_rdata_ext;
             memwb_rd_addr_r   <= exmem_rd_addr;
