@@ -48,6 +48,10 @@ module rv32im_hazard (
     input  wire        branch_taken,    // conditional branch resolved as taken
     input  wire        jump,            // unconditional JAL or JALR
 
+    // ---- Memory-ready signals (from memory subsystem) --------------------
+    input  wire        imem_ready,
+    input  wire        dmem_ready,
+
     // ---- Forwarding mux selects (to EX operand muxes) --------------------
     //  2'b00 = register-file value from ID/EX
     //  2'b01 = forward from EX/MEM (MEM stage result)
@@ -59,7 +63,12 @@ module rv32im_hazard (
     output wire        stall_pc,        // hold PC register
     output wire        stall_if_id,     // hold IF/ID pipeline register
     output wire        flush_id_ex,     // insert NOP bubble into ID/EX
-    output wire        flush_if_id      // insert NOP bubble into IF/ID (branch)
+    output wire        flush_if_id,     // insert NOP bubble into IF/ID (branch)
+
+    // ---- Memory-stall pipeline holds ------------------------------------
+    output wire        stall_idex,      // hold ID/EX  register (dmem stall)
+    output wire        stall_exmem,     // hold EX/MEM register (dmem stall)
+    output wire        stall_memwb      // hold MEM/WB register (dmem stall)
 );
 
     // =========================================================================
@@ -103,6 +112,9 @@ module rv32im_hazard (
                     (idex_rd != 5'd0) &&
                     ((idex_rd == ifid_rs1) || (idex_rd == ifid_rs2));
 
+    wire imem_stall = !imem_ready;
+    wire dmem_stall = !dmem_ready;
+
     // =========================================================================
     //  3. CONTROL HAZARD FLUSH
     //
@@ -116,9 +128,13 @@ module rv32im_hazard (
     // =========================================================================
     //  Output assignments
     // =========================================================================
-    assign stall_pc    =  load_use;
-    assign stall_if_id =  load_use;
-    assign flush_id_ex =  load_use || control_hazard;
-    assign flush_if_id =  control_hazard;
+    assign stall_pc    =  load_use || imem_stall || dmem_stall;
+    assign stall_if_id =  load_use || imem_stall || dmem_stall;
+    assign flush_id_ex = (load_use || control_hazard) && !dmem_stall;
+    assign flush_if_id =  control_hazard && !dmem_stall;
+
+    assign stall_idex  = dmem_stall;
+    assign stall_exmem = dmem_stall;
+    assign stall_memwb = dmem_stall;
 
 endmodule
