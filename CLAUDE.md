@@ -24,9 +24,9 @@ Build a complete RV32IM 5-stage pipeline CPU from scratch, boot doomgeneric on F
 - SDRAM subsystem complete: model + controller + arbiter (Plan 1)
 - I-cache (4KB) + imem/dmem routers complete (Plan 2)
 - CPU integration complete: pipeline stalls on cache miss / SDRAM access (Plan 3)
-- First RV32IM program runs from SDRAM through I-cache — 5/5 system test passes
-- Next: UART bootloader (Plan 4)
-- VGA controller: after Plan 4
+- UART bootloader complete: RX module + hand-assembled loader + test (Plan 4)
+- Program loaded over UART → SDRAM → executed through I-cache — 5/5 loader test passes
+- Next: VGA controller, SNES input, cross-compile doomgeneric
 - Target software: doomgeneric (RV32IM cross-compiled)
 
 ## Toolchain
