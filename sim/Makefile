@@ -177,6 +177,16 @@ tb_top_sdram: tb_top_sdram.v $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8
 # ------------------------------------------------------------------
 #  Bootloader test (UART RX -> SDRAM -> execute)
 # ------------------------------------------------------------------
+# ------------------------------------------------------------------
+#  Doom-like workload test
+# ------------------------------------------------------------------
+doom: tb_doom
+	@echo "--- Running Doom-like workload test ---"
+	vvp tb_doom
+
+tb_doom: tb_doom.v $(CORE_SRC) $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
+	iverilog $(IVFLAGS) -o tb_doom $(CORE_SRC) $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_doom.v
+
 loader: tb_loader
 	@echo "--- Running bootloader test ---"
 	vvp tb_loader
