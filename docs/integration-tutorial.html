@@ -1,0 +1,1384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPU-to-Memory Integration &amp; UART Bootloader — A tutorial from zero to implementation</title>
+<style>
+  :root {
+    --bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;
+    --text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;
+    --accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11;
+  }
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+  aside{border-right:1px solid var(--border);background:var(--surface);padding:28px 22px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  aside h1{font-size:17px;margin:0 0 4px;color:var(--accent);font-weight:600}
+  aside .tag{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:24px;display:block}
+  aside ol{list-style:none;padding:0;margin:0;counter-reset:section}
+  aside ol li{counter-increment:section;margin:3px 0}
+  aside ol li a{display:block;padding:6px 10px;color:var(--muted);text-decoration:none;border-radius:4px;font-size:12.5px;transition:all 120ms ease}
+  aside ol li a::before{content:counter(section,decimal-leading-zero);color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}
+  aside ol li a:hover{background:var(--surface-2);color:var(--text)}
+  aside .part{color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:.1em;margin:18px 0 6px 10px;font-weight:700}
+  main{padding:56px 64px 120px;max-width:1000px}
+  .hero{border-bottom:1px solid var(--border);padding-bottom:36px;margin-bottom:48px}
+  .hero h1{font-size:38px;margin:0 0 8px;letter-spacing:-.025em;font-weight:700;background:linear-gradient(135deg,#fff 30%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:var(--muted);font-size:17px;margin:0;max-width:720px}
+  .hero .meta{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}
+  .badge{background:var(--surface-2);border:1px solid var(--border);color:var(--accent);font-size:12px;padding:4px 10px;border-radius:12px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace}
+  .badge.warn{color:var(--warn)}.badge.muted{color:var(--muted)}
+  section{margin:60px 0;scroll-margin-top:24px}
+  section h2{font-size:28px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  section h2 .num{color:var(--dim);font-family:"SF Mono",monospace;margin-right:14px;font-weight:400;font-size:20px}
+  section .lede{color:var(--muted);font-size:16px;margin:0 0 28px;max-width:720px}
+  section h3{font-size:18px;margin:36px 0 12px;color:var(--accent-2);font-weight:600}
+  section h4{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px;font-weight:600}
+  p{margin:0 0 16px}
+  p.note{background:var(--surface-2);border-left:3px solid var(--accent);padding:14px 18px;border-radius:0 6px 6px 0;font-size:14px}
+  p.warn{border-left-color:var(--warn)}p.danger{border-left-color:var(--danger)}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;color:var(--accent);border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:var(--text)}
+  .kw{color:#c084fc}.num{color:#fbbf24}.str{color:#6ee7b7}.cmt{color:var(--dim);font-style:italic}
+  table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:13px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.06em;background:var(--surface)}
+  td.mono{font-family:"SF Mono",monospace}tr:hover td{background:var(--surface)}
+  .figure{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;margin:24px 0;overflow-x:auto}
+  .figure svg{display:block;max-width:100%;height:auto;margin:0 auto}
+  .figure .caption{color:var(--muted);font-size:12px;text-align:center;margin-top:14px;font-style:italic}
+  ul,ol{padding-left:22px}li{margin:6px 0}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}aside{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--border)}main{padding:40px 24px 80px}}
+  svg text{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;fill:var(--text)}
+  svg .lbl{font-size:11px;fill:var(--muted)}svg .ttl{font-size:13px;fill:var(--text);font-weight:600}svg .small{font-size:9.5px;fill:var(--muted)}
+  svg .box{fill:var(--surface-2);stroke:var(--border);stroke-width:1}
+  svg .box-accent{fill:#1a2230;stroke:var(--accent-2);stroke-width:1.5}
+  svg .box-warn{fill:#2a1f10;stroke:var(--warn);stroke-width:1.5}
+  svg .box-good{fill:#0e2418;stroke:var(--accent);stroke-width:1.5}
+  svg .box-danger{fill:#2a1010;stroke:var(--danger);stroke-width:1.5}
+  svg .arrow{stroke:var(--muted);stroke-width:1.5;fill:none;marker-end:url(#arrow)}
+  svg .arrow-accent{stroke:var(--accent);stroke-width:1.5;fill:none;marker-end:url(#arrow-acc)}
+  svg .arrow-warn{stroke:var(--warn);stroke-width:1.5;fill:none;marker-end:url(#arrow-warn)}
+  svg .arrow-danger{stroke:var(--danger);stroke-width:1.5;fill:none;marker-end:url(#arrow-danger)}
+  svg .gridline{stroke:var(--dim);stroke-width:.5;stroke-dasharray:2 3}
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b92a0"/></marker>
+  <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6ee7b7"/></marker>
+  <marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/></marker>
+  <marker id="arrow-danger" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f87171"/></marker>
+</defs></svg>
+
+<div class="layout">
+<aside>
+  <h1>Integration Tutorial</h1>
+  <span class="tag">CPU + Memory + UART Bootloader</span>
+  <div class="part">Part 1 &mdash; Why Integration Matters</div>
+  <ol>
+    <li><a href="#problem">The integration problem</a></li>
+    <li><a href="#speed">The speed mismatch</a></li>
+    <li><a href="#handshake">Ready/valid handshake</a></li>
+    <li><a href="#stalls-vs-bubbles">Stalls vs bubbles</a></li>
+  </ol>
+  <div class="part">Part 2 &mdash; Pipeline Stalls</div>
+  <ol style="counter-reset:section 4">
+    <li><a href="#normal-flow">Normal pipeline flow</a></li>
+    <li><a href="#load-use">Load-use stall</a></li>
+    <li><a href="#icache-miss">I-cache miss stall</a></li>
+    <li><a href="#dside-stall">D-side SDRAM stall</a></li>
+    <li><a href="#flush-suppress">Flush suppression</a></li>
+  </ol>
+  <div class="part">Part 3 &mdash; Memory Routers</div>
+  <ol style="counter-reset:section 9">
+    <li><a href="#addr-decode">Address decoding</a></li>
+    <li><a href="#imem-router">The imem_router</a></li>
+    <li><a href="#dmem-router">The dmem_router</a></li>
+  </ol>
+  <div class="part">Part 4 &mdash; Full System</div>
+  <ol style="counter-reset:section 12">
+    <li><a href="#wiring">Complete wiring diagram</a></li>
+    <li><a href="#boot-seq">Boot sequence</a></li>
+    <li><a href="#memmap">Memory map</a></li>
+  </ol>
+  <div class="part">Part 5 &mdash; UART from Scratch</div>
+  <ol style="counter-reset:section 15">
+    <li><a href="#uart-what">What UART is</a></li>
+    <li><a href="#uart-tx">The TX path</a></li>
+    <li><a href="#uart-rx">The RX path</a></li>
+    <li><a href="#mmio">MMIO mapping</a></li>
+    <li><a href="#polling">Polling vs interrupts</a></li>
+  </ol>
+  <div class="part">Part 6 &mdash; Bootloader</div>
+  <ol style="counter-reset:section 20">
+    <li><a href="#why-boot">Why bootloaders exist</a></li>
+    <li><a href="#protocol">Our bootloader protocol</a></li>
+    <li><a href="#host-side">Host-side flow</a></li>
+    <li><a href="#boot-code">Bootloader code walkthrough</a></li>
+  </ol>
+  <div class="part">Part 7 &mdash; Putting It Together</div>
+  <ol style="counter-reset:section 24">
+    <li><a href="#bugs">Integration bugs we found</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <h1>CPU-to-Memory Integration &amp; UART Bootloader</h1>
+  <p class="sub">Everything you need to connect a pipelined CPU to a memory hierarchy with caches, SDRAM, and peripherals &mdash; then boot it over serial. From first principles to working Verilog, with detailed diagrams at every step.</p>
+  <div class="meta">
+    <span class="badge">Beginner-friendly</span>
+    <span class="badge">RV32IM pipeline</span>
+    <span class="badge">SDRAM + I-cache</span>
+    <span class="badge">UART bootloader</span>
+    <span class="badge muted">~55 min read</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 1: WHY INTEGRATION MATTERS                                    -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<section id="problem">
+  <h2><span class="num">01</span>The integration problem</h2>
+  <p class="lede">You have a working CPU. You have working memories. Wiring them together is where everything breaks.</p>
+
+  <p>Building a CPU core in isolation is deceptively clean. You design a 5-stage pipeline &mdash; IF, ID, EX, MEM, WB &mdash; and every signal connects to exactly one place. Instruction memory presents a word every cycle. Data memory reads and writes in a single cycle. Forwarding and hazard logic handle data dependencies. Everything is synchronous and predictable.</p>
+
+  <p>Then you try to connect it to real memory.</p>
+
+  <p>Real memory is not one homogeneous block. In our system, instruction fetches can go to a 4 KB boot ROM (fast, single-cycle BRAM) or an 8 MB SDRAM chip (slow, variable latency through a cache). Data accesses can go to a stack BRAM, to memory-mapped I/O peripherals, or to SDRAM. Each target has different timing, different interfaces, and different rules.</p>
+
+  <p>The integration problem is this: <strong>your CPU was designed assuming memory responds in one cycle, but most of your memory does not.</strong> You need mechanisms to:</p>
+
+  <ul>
+    <li>Route each access to the correct target based on the address</li>
+    <li>Stall the pipeline when the target is slow</li>
+    <li>Prevent the stall logic from corrupting instructions already in flight</li>
+    <li>Handle the case where both instruction and data paths want SDRAM simultaneously</li>
+  </ul>
+
+  <p>This tutorial covers every one of these problems, shows how we solved them in real Verilog, and then extends the system with a UART bootloader so we can load programs over serial.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="speed">
+  <h2><span class="num">02</span>The speed mismatch</h2>
+  <p class="lede">A 50 MHz CPU can execute an instruction every 20 ns. SDRAM takes 120+ ns for a read. That is a 6:1 gap.</p>
+
+  <p>Our system has three classes of memory, each with wildly different latency:</p>
+
+  <table>
+    <tr><th>Memory</th><th>Technology</th><th>Latency</th><th>Bandwidth</th></tr>
+    <tr><td class="mono">Boot ROM</td><td>BRAM (on-chip SRAM)</td><td>1 cycle (20 ns)</td><td>32 bits/cycle</td></tr>
+    <tr><td class="mono">Data BRAM</td><td>BRAM (on-chip SRAM)</td><td>1 cycle (20 ns)</td><td>32 bits/cycle</td></tr>
+    <tr><td class="mono">I-cache hit</td><td>BRAM (cached SDRAM)</td><td>1 cycle (20 ns)</td><td>32 bits/cycle</td></tr>
+    <tr><td class="mono">I-cache miss</td><td>SDRAM burst fill</td><td>~12 cycles (240 ns)</td><td>32 bits over 8-word burst</td></tr>
+    <tr><td class="mono">SDRAM single</td><td>SDRAM direct</td><td>~6 cycles (120 ns)</td><td>32 bits/access</td></tr>
+  </table>
+
+  <p>If the CPU blindly fetches the next instruction every cycle, it will read garbage on a cache miss &mdash; the data is not ready yet. If it writes to SDRAM and immediately moves on, the write may be lost because the controller has not accepted it.</p>
+
+  <p>We need a signalling protocol that tells the CPU: "slow down, I am not done yet."</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="handshake">
+  <h2><span class="num">03</span>The ready/valid handshake</h2>
+  <p class="lede">Two wires solve the speed mismatch: <code>ready</code> means "data is available" and <code>valid</code> means "I have a request."</p>
+
+  <p>The industry-standard pattern for variable-latency interfaces is the <strong>ready/valid handshake</strong> (also called "decoupled" in Chisel, or the basis of AXI's READY/VALID channels). The idea is simple:</p>
+
+  <ul>
+    <li>The <strong>producer</strong> asserts <code>valid</code> when it has data or a request to present.</li>
+    <li>The <strong>consumer</strong> asserts <code>ready</code> when it can accept data or has a response.</li>
+    <li>A transfer occurs on the cycle where both <code>valid</code> and <code>ready</code> are high simultaneously.</li>
+  </ul>
+
+  <p>In our CPU, we use a simplified version with two signals going <em>into</em> the CPU from the memory system:</p>
+
+  <pre><code><span class="kw">input</span>  <span class="kw">wire</span>  imem_ready,   <span class="cmt">// instruction memory: data on imem_data is valid</span>
+<span class="kw">input</span>  <span class="kw">wire</span>  dmem_ready,   <span class="cmt">// data memory: read data valid or write accepted</span></code></pre>
+
+  <p>When <code>imem_ready</code> is low, the CPU must hold the PC and not advance the pipeline &mdash; the instruction being fetched is not valid yet. When <code>dmem_ready</code> is low, the CPU must freeze the <em>entire</em> pipeline because the MEM stage is blocked.</p>
+
+  <p class="note">Why the asymmetry? An I-cache miss only blocks the IF stage &mdash; later stages can keep draining. But a D-side stall blocks MEM, which means the instruction in MEM cannot leave, which means EX cannot write its result into EX/MEM, and so on. Everything freezes.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="stalls-vs-bubbles">
+  <h2><span class="num">04</span>Stalls vs bubbles</h2>
+  <p class="lede">A stall holds a pipeline register so its contents persist. A bubble clears a pipeline register so a NOP passes through. They serve different purposes.</p>
+
+  <h3>Stall (freeze)</h3>
+  <p>A stall prevents a pipeline register from updating. The instruction inside it stays put for an extra cycle. This is the right response when memory is slow: "hold everything, we will try again next cycle." The register's write-enable is simply gated off:</p>
+
+  <pre><code><span class="kw">always</span> @(<span class="kw">posedge</span> clk)
+    <span class="kw">if</span> (!stall_if_id)
+        if_id_instr &lt;= imem_data;</code></pre>
+
+  <h3>Bubble (flush)</h3>
+  <p>A bubble clears the pipeline register to a NOP. This destroys the instruction inside it. This is the right response to a control hazard: "the instruction we fetched was wrong, kill it." It is also used for load-use stalls &mdash; the instruction in ID is held (stall), but the ID/EX register is flushed to prevent a stale instruction from executing.</p>
+
+  <pre><code><span class="kw">always</span> @(<span class="kw">posedge</span> clk)
+    <span class="kw">if</span> (flush_id_ex)
+        idex_alu_op &lt;= <span class="num">0</span>;  <span class="cmt">// all control signals zeroed = NOP</span></code></pre>
+
+  <p>The key insight: <strong>stalls preserve work, bubbles destroy it.</strong> Using the wrong one is a bug. If you flush when you should stall, you lose an instruction. If you stall when you should flush, you execute a speculative instruction that should have been killed.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 2: PIPELINE STALLS IN DEPTH                                   -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<hr>
+
+<section id="normal-flow">
+  <h2><span class="num">05</span>How a 5-stage pipeline flows normally</h2>
+  <p class="lede">Before we break the pipeline with stalls, let us see it working perfectly.</p>
+
+  <p>In a classic 5-stage RISC pipeline, each instruction spends one cycle in each stage. Five instructions overlap, each in a different stage. Here is the timing for instructions I1 through I5:</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 220" width="700">
+      <!-- Column headers -->
+      <text x="170" y="22" class="lbl" text-anchor="middle">Cycle 1</text>
+      <text x="270" y="22" class="lbl" text-anchor="middle">Cycle 2</text>
+      <text x="370" y="22" class="lbl" text-anchor="middle">Cycle 3</text>
+      <text x="470" y="22" class="lbl" text-anchor="middle">Cycle 4</text>
+      <text x="570" y="22" class="lbl" text-anchor="middle">Cycle 5</text>
+      <text x="670" y="22" class="lbl" text-anchor="middle">Cycle 6</text>
+      <!-- Row labels -->
+      <text x="60" y="56" class="lbl" text-anchor="end">I1</text>
+      <text x="60" y="90" class="lbl" text-anchor="end">I2</text>
+      <text x="60" y="124" class="lbl" text-anchor="end">I3</text>
+      <text x="60" y="158" class="lbl" text-anchor="end">I4</text>
+      <text x="60" y="192" class="lbl" text-anchor="end">I5</text>
+      <!-- I1 -->
+      <rect x="120" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="55" class="small" text-anchor="middle">IF</text>
+      <rect x="220" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="268" y="55" class="small" text-anchor="middle">ID</text>
+      <rect x="320" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="368" y="55" class="small" text-anchor="middle">EX</text>
+      <rect x="420" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="55" class="small" text-anchor="middle">MEM</text>
+      <rect x="520" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="55" class="small" text-anchor="middle">WB</text>
+      <!-- I2 -->
+      <rect x="220" y="70" width="96" height="28" rx="4" class="box-good"/><text x="268" y="89" class="small" text-anchor="middle">IF</text>
+      <rect x="320" y="70" width="96" height="28" rx="4" class="box-good"/><text x="368" y="89" class="small" text-anchor="middle">ID</text>
+      <rect x="420" y="70" width="96" height="28" rx="4" class="box-good"/><text x="468" y="89" class="small" text-anchor="middle">EX</text>
+      <rect x="520" y="70" width="96" height="28" rx="4" class="box-good"/><text x="568" y="89" class="small" text-anchor="middle">MEM</text>
+      <rect x="620" y="70" width="96" height="28" rx="4" class="box-good"/><text x="668" y="89" class="small" text-anchor="middle">WB</text>
+      <!-- I3 -->
+      <rect x="320" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="368" y="123" class="small" text-anchor="middle">IF</text>
+      <rect x="420" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="123" class="small" text-anchor="middle">ID</text>
+      <rect x="520" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="123" class="small" text-anchor="middle">EX</text>
+      <rect x="620" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="668" y="123" class="small" text-anchor="middle">MEM</text>
+      <!-- I4 -->
+      <rect x="420" y="138" width="96" height="28" rx="4" class="box-good"/><text x="468" y="157" class="small" text-anchor="middle">IF</text>
+      <rect x="520" y="138" width="96" height="28" rx="4" class="box-good"/><text x="568" y="157" class="small" text-anchor="middle">ID</text>
+      <rect x="620" y="138" width="96" height="28" rx="4" class="box-good"/><text x="668" y="157" class="small" text-anchor="middle">EX</text>
+      <!-- I5 -->
+      <rect x="520" y="172" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="191" class="small" text-anchor="middle">IF</text>
+      <rect x="620" y="172" width="96" height="28" rx="4" class="box-accent"/><text x="668" y="191" class="small" text-anchor="middle">ID</text>
+    </svg>
+    <div class="caption">Fig 1. Normal 5-stage pipeline flow. Each instruction advances one stage per cycle. After cycle 5, the pipeline is full &mdash; one instruction completes every cycle.</div>
+  </div>
+
+  <p>The pipeline registers sit between stages: IF/ID, ID/EX, EX/MEM, MEM/WB. On every rising clock edge, each register captures the output of the stage before it and presents it to the stage after. When everything is running at full speed, one instruction completes per cycle &mdash; a throughput of 1 IPC (instructions per clock).</p>
+
+  <p>The challenge is maintaining this flow when memory cannot keep up.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="load-use">
+  <h2><span class="num">06</span>Load-use stall &mdash; the 1-bubble case</h2>
+  <p class="lede">When an instruction needs data from a load that has not reached the memory yet, the pipeline must insert one bubble.</p>
+
+  <p>This is the classic hazard that exists even without external memory. Consider:</p>
+
+  <pre><code>LW   x5, 0(x10)    <span class="cmt">; I1: loads from memory into x5</span>
+ADD  x6, x5, x7    <span class="cmt">; I2: needs x5 immediately</span></code></pre>
+
+  <p>When I1 is in EX and I2 is in ID, the hazard unit detects that I1's destination (x5) matches I2's source. But I1's load result will not be available until the end of the MEM stage. I2 needs it at the start of EX. We cannot forward something that does not exist yet.</p>
+
+  <p>The solution is a 1-cycle stall:</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 160" width="700">
+      <text x="170" y="22" class="lbl" text-anchor="middle">Cycle 1</text>
+      <text x="270" y="22" class="lbl" text-anchor="middle">Cycle 2</text>
+      <text x="370" y="22" class="lbl" text-anchor="middle">Cycle 3</text>
+      <text x="470" y="22" class="lbl" text-anchor="middle">Cycle 4</text>
+      <text x="570" y="22" class="lbl" text-anchor="middle">Cycle 5</text>
+      <text x="670" y="22" class="lbl" text-anchor="middle">Cycle 6</text>
+      <!-- I1: LW -->
+      <text x="60" y="56" class="lbl" text-anchor="end">LW x5</text>
+      <rect x="120" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="55" class="small" text-anchor="middle">IF</text>
+      <rect x="220" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="268" y="55" class="small" text-anchor="middle">ID</text>
+      <rect x="320" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="368" y="55" class="small" text-anchor="middle">EX</text>
+      <rect x="420" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="55" class="small" text-anchor="middle">MEM</text>
+      <rect x="520" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="55" class="small" text-anchor="middle">WB</text>
+      <!-- I2: ADD (stalled) -->
+      <text x="60" y="90" class="lbl" text-anchor="end">ADD x6</text>
+      <rect x="220" y="70" width="96" height="28" rx="4" class="box-good"/><text x="268" y="89" class="small" text-anchor="middle">IF</text>
+      <rect x="320" y="70" width="96" height="28" rx="4" class="box-good"/><text x="368" y="89" class="small" text-anchor="middle">ID</text>
+      <!-- bubble -->
+      <rect x="420" y="70" width="96" height="28" rx="4" class="box-warn"/><text x="468" y="89" class="small" text-anchor="middle">NOP</text>
+      <rect x="520" y="70" width="96" height="28" rx="4" class="box-good"/><text x="568" y="89" class="small" text-anchor="middle">EX</text>
+      <rect x="620" y="70" width="96" height="28" rx="4" class="box-good"/><text x="668" y="89" class="small" text-anchor="middle">MEM</text>
+      <!-- I3 -->
+      <text x="60" y="124" class="lbl" text-anchor="end">I3</text>
+      <rect x="320" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="368" y="123" class="small" text-anchor="middle">IF</text>
+      <rect x="420" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="123" class="small" text-anchor="middle">ID</text>
+      <rect x="520" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="123" class="small" text-anchor="middle">ID</text>
+      <rect x="620" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="668" y="123" class="small" text-anchor="middle">EX</text>
+    </svg>
+    <div class="caption">Fig 2. Load-use stall. I2 is held in ID for one extra cycle while a NOP bubble is injected into EX. After the bubble, the load result is available via MEM&rarr;EX forwarding.</div>
+  </div>
+
+  <p>The hazard unit logic in <code>rv32im_hazard.v</code>:</p>
+
+  <pre><code><span class="kw">wire</span> load_use = idex_mem_read &amp;&amp;
+                (idex_rd != <span class="num">5'd0</span>) &amp;&amp;
+                ((idex_rd == ifid_rs1) || (idex_rd == ifid_rs2));</code></pre>
+
+  <p>When <code>load_use</code> is high: <code>stall_pc = 1</code> (hold PC), <code>stall_if_id = 1</code> (hold IF/ID register), <code>flush_id_ex = 1</code> (inject NOP bubble into EX). One cycle later, the load data arrives from MEM and is forwarded to EX.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="icache-miss">
+  <h2><span class="num">07</span>I-cache miss stall &mdash; IF freezes, later stages drain</h2>
+  <p class="lede">When the I-cache misses, the CPU holds the PC and IF/ID register while letting later stages continue to drain.</p>
+
+  <p>An I-cache miss means <code>imem_ready = 0</code>. The instruction fetch is not valid. We must prevent this garbage from entering the pipeline. But instructions already in ID, EX, MEM, and WB are perfectly valid &mdash; they were fetched successfully in previous cycles. We should let them complete.</p>
+
+  <p>The hazard unit output during an I-cache miss:</p>
+
+  <pre><code><span class="kw">wire</span> imem_stall = !imem_ready;
+
+<span class="kw">assign</span> stall_pc    = load_use || imem_stall || dmem_stall;  <span class="cmt">// HOLD</span>
+<span class="kw">assign</span> stall_if_id = load_use || imem_stall || dmem_stall;  <span class="cmt">// HOLD</span>
+<span class="cmt">// stall_idex, stall_exmem, stall_memwb = 0  (not frozen)</span></code></pre>
+
+  <p>The effect: PC is held (same address presented to cache). IF/ID is held (same instruction stays in ID, or the bubble from cycle 1 stays). But ID/EX, EX/MEM, MEM/WB all advance normally &mdash; later stages drain.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 800 210" width="800">
+      <text x="170" y="22" class="lbl" text-anchor="middle">Cycle 1</text>
+      <text x="270" y="22" class="lbl" text-anchor="middle">Cycle 2</text>
+      <text x="370" y="22" class="lbl" text-anchor="middle">Cycle 3</text>
+      <text x="470" y="22" class="lbl" text-anchor="middle">Cycle 4</text>
+      <text x="570" y="22" class="lbl" text-anchor="middle">Cycle 5</text>
+      <text x="670" y="22" class="lbl" text-anchor="middle">Cycle 6</text>
+      <!-- Stage labels on left -->
+      <text x="60" y="56" class="lbl" text-anchor="end">IF</text>
+      <text x="60" y="90" class="lbl" text-anchor="end">ID</text>
+      <text x="60" y="124" class="lbl" text-anchor="end">EX</text>
+      <text x="60" y="158" class="lbl" text-anchor="end">MEM</text>
+      <text x="60" y="192" class="lbl" text-anchor="end">WB</text>
+      <!-- Cycle 1: normal -->
+      <rect x="120" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="55" class="small" text-anchor="middle">I4 fetch</text>
+      <rect x="120" y="70" width="96" height="28" rx="4" class="box-good"/><text x="168" y="89" class="small" text-anchor="middle">I3</text>
+      <rect x="120" y="104" width="96" height="28" rx="4" class="box-good"/><text x="168" y="123" class="small" text-anchor="middle">I2</text>
+      <rect x="120" y="138" width="96" height="28" rx="4" class="box-good"/><text x="168" y="157" class="small" text-anchor="middle">I1</text>
+      <rect x="120" y="172" width="96" height="28" rx="4" class="box-good"/><text x="168" y="191" class="small" text-anchor="middle">I0</text>
+      <!-- Cycle 2: miss begins. IF frozen, later stages drain -->
+      <rect x="220" y="36" width="96" height="28" rx="4" class="box-danger"/><text x="268" y="55" class="small" text-anchor="middle">I4 MISS</text>
+      <rect x="220" y="70" width="96" height="28" rx="4" class="box-warn"/><text x="268" y="89" class="small" text-anchor="middle">I3 held</text>
+      <rect x="220" y="104" width="96" height="28" rx="4" class="box-good"/><text x="268" y="123" class="small" text-anchor="middle">I3</text>
+      <rect x="220" y="138" width="96" height="28" rx="4" class="box-good"/><text x="268" y="157" class="small" text-anchor="middle">I2</text>
+      <rect x="220" y="172" width="96" height="28" rx="4" class="box-good"/><text x="268" y="191" class="small" text-anchor="middle">I1</text>
+      <!-- Cycle 3: still missing. Stages draining further -->
+      <rect x="320" y="36" width="96" height="28" rx="4" class="box-danger"/><text x="368" y="55" class="small" text-anchor="middle">I4 MISS</text>
+      <rect x="320" y="70" width="96" height="28" rx="4" class="box-warn"/><text x="368" y="89" class="small" text-anchor="middle">held</text>
+      <rect x="320" y="104" width="96" height="28" rx="4" class="box"/><text x="368" y="123" class="small" text-anchor="middle">empty</text>
+      <rect x="320" y="138" width="96" height="28" rx="4" class="box-good"/><text x="368" y="157" class="small" text-anchor="middle">I3</text>
+      <rect x="320" y="172" width="96" height="28" rx="4" class="box-good"/><text x="368" y="191" class="small" text-anchor="middle">I2</text>
+      <!-- Cycle 4: still missing -->
+      <rect x="420" y="36" width="96" height="28" rx="4" class="box-danger"/><text x="468" y="55" class="small" text-anchor="middle">I4 MISS</text>
+      <rect x="420" y="70" width="96" height="28" rx="4" class="box-warn"/><text x="468" y="89" class="small" text-anchor="middle">held</text>
+      <rect x="420" y="104" width="96" height="28" rx="4" class="box"/><text x="468" y="123" class="small" text-anchor="middle">empty</text>
+      <rect x="420" y="138" width="96" height="28" rx="4" class="box"/><text x="468" y="157" class="small" text-anchor="middle">empty</text>
+      <rect x="420" y="172" width="96" height="28" rx="4" class="box-good"/><text x="468" y="191" class="small" text-anchor="middle">I3</text>
+      <!-- Cycle 5: cache ready! -->
+      <rect x="520" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="55" class="small" text-anchor="middle">I4 HIT</text>
+      <rect x="520" y="70" width="96" height="28" rx="4" class="box-good"/><text x="568" y="89" class="small" text-anchor="middle">I4</text>
+      <rect x="520" y="104" width="96" height="28" rx="4" class="box"/><text x="568" y="123" class="small" text-anchor="middle">empty</text>
+      <rect x="520" y="138" width="96" height="28" rx="4" class="box"/><text x="568" y="157" class="small" text-anchor="middle">empty</text>
+      <rect x="520" y="172" width="96" height="28" rx="4" class="box"/><text x="568" y="191" class="small" text-anchor="middle">empty</text>
+      <!-- Cycle 6: resuming -->
+      <rect x="620" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="668" y="55" class="small" text-anchor="middle">I5 fetch</text>
+      <rect x="620" y="70" width="96" height="28" rx="4" class="box-good"/><text x="668" y="89" class="small" text-anchor="middle">I4</text>
+      <rect x="620" y="104" width="96" height="28" rx="4" class="box-good"/><text x="668" y="123" class="small" text-anchor="middle">I4</text>
+    </svg>
+    <div class="caption">Fig 3. I-cache miss stall. IF holds PC at I4's address while later stages drain to empty. When the cache fills and asserts ready, I4 enters the pipeline normally.</div>
+  </div>
+
+  <p>This "drain" behavior means an I-cache miss does not waste the work already done by later instructions. I1, I2, I3 all complete while the cache fills. The pipeline empties from the back, creating a bubble gap that I4 and subsequent instructions will eventually fill.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="dside-stall">
+  <h2><span class="num">08</span>D-side SDRAM stall &mdash; ENTIRE pipeline freezes</h2>
+  <p class="lede">When a load or store hits SDRAM through the D-path, every pipeline register is held. Nothing moves.</p>
+
+  <p>Unlike an I-cache miss (which only blocks the front), a D-side stall blocks the MEM stage. Since MEM cannot accept a new value from EX, EX cannot accept from ID, and so on. The entire pipeline must freeze:</p>
+
+  <pre><code><span class="kw">wire</span> dmem_stall = !dmem_ready;
+
+<span class="kw">assign</span> stall_pc    = ... || dmem_stall;
+<span class="kw">assign</span> stall_if_id = ... || dmem_stall;
+<span class="kw">assign</span> stall_idex  = dmem_stall;   <span class="cmt">// NEW: hold ID/EX</span>
+<span class="kw">assign</span> stall_exmem = dmem_stall;   <span class="cmt">// NEW: hold EX/MEM</span>
+<span class="kw">assign</span> stall_memwb = dmem_stall;   <span class="cmt">// NEW: hold MEM/WB</span></code></pre>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 210" width="700">
+      <text x="170" y="22" class="lbl" text-anchor="middle">Cycle 1</text>
+      <text x="270" y="22" class="lbl" text-anchor="middle">Cycle 2</text>
+      <text x="370" y="22" class="lbl" text-anchor="middle">Cycle 3</text>
+      <text x="470" y="22" class="lbl" text-anchor="middle">Cycle 4</text>
+      <text x="570" y="22" class="lbl" text-anchor="middle">Cycle 5</text>
+      <text x="60" y="56" class="lbl" text-anchor="end">IF</text>
+      <text x="60" y="90" class="lbl" text-anchor="end">ID</text>
+      <text x="60" y="124" class="lbl" text-anchor="end">EX</text>
+      <text x="60" y="158" class="lbl" text-anchor="end">MEM</text>
+      <text x="60" y="192" class="lbl" text-anchor="end">WB</text>
+      <!-- Cycle 1: normal -->
+      <rect x="120" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="55" class="small" text-anchor="middle">I5</text>
+      <rect x="120" y="70" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="89" class="small" text-anchor="middle">I4</text>
+      <rect x="120" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="123" class="small" text-anchor="middle">I3</text>
+      <rect x="120" y="138" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="157" class="small" text-anchor="middle">I2 (LW)</text>
+      <rect x="120" y="172" width="96" height="28" rx="4" class="box-accent"/><text x="168" y="191" class="small" text-anchor="middle">I1</text>
+      <!-- Cycle 2: D-stall begins. Everything frozen -->
+      <rect x="220" y="36" width="96" height="28" rx="4" class="box-danger"/><text x="268" y="55" class="small" text-anchor="middle">I5 HELD</text>
+      <rect x="220" y="70" width="96" height="28" rx="4" class="box-danger"/><text x="268" y="89" class="small" text-anchor="middle">I4 HELD</text>
+      <rect x="220" y="104" width="96" height="28" rx="4" class="box-danger"/><text x="268" y="123" class="small" text-anchor="middle">I3 HELD</text>
+      <rect x="220" y="138" width="96" height="28" rx="4" class="box-danger"/><text x="268" y="157" class="small" text-anchor="middle">I2 STALL</text>
+      <rect x="220" y="172" width="96" height="28" rx="4" class="box-danger"/><text x="268" y="191" class="small" text-anchor="middle">I1 HELD</text>
+      <!-- Cycle 3: still stalled -->
+      <rect x="320" y="36" width="96" height="28" rx="4" class="box-danger"/><text x="368" y="55" class="small" text-anchor="middle">I5 HELD</text>
+      <rect x="320" y="70" width="96" height="28" rx="4" class="box-danger"/><text x="368" y="89" class="small" text-anchor="middle">I4 HELD</text>
+      <rect x="320" y="104" width="96" height="28" rx="4" class="box-danger"/><text x="368" y="123" class="small" text-anchor="middle">I3 HELD</text>
+      <rect x="320" y="138" width="96" height="28" rx="4" class="box-danger"/><text x="368" y="157" class="small" text-anchor="middle">I2 STALL</text>
+      <rect x="320" y="172" width="96" height="28" rx="4" class="box-danger"/><text x="368" y="191" class="small" text-anchor="middle">I1 HELD</text>
+      <!-- Cycle 4: dmem_ready goes high -->
+      <rect x="420" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="55" class="small" text-anchor="middle">I6</text>
+      <rect x="420" y="70" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="89" class="small" text-anchor="middle">I5</text>
+      <rect x="420" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="123" class="small" text-anchor="middle">I4</text>
+      <rect x="420" y="138" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="157" class="small" text-anchor="middle">I3</text>
+      <rect x="420" y="172" width="96" height="28" rx="4" class="box-accent"/><text x="468" y="191" class="small" text-anchor="middle">I2</text>
+      <!-- Cycle 5: normal again -->
+      <rect x="520" y="36" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="55" class="small" text-anchor="middle">I7</text>
+      <rect x="520" y="70" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="89" class="small" text-anchor="middle">I6</text>
+      <rect x="520" y="104" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="123" class="small" text-anchor="middle">I5</text>
+      <rect x="520" y="138" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="157" class="small" text-anchor="middle">I4</text>
+      <rect x="520" y="172" width="96" height="28" rx="4" class="box-accent"/><text x="568" y="191" class="small" text-anchor="middle">I3</text>
+    </svg>
+    <div class="caption">Fig 4. D-side SDRAM stall. Every pipeline register is held. All five instructions freeze in place for 2 cycles until dmem_ready goes high. Then the entire pipeline resumes simultaneously.</div>
+  </div>
+
+  <p class="note">Notice that during a D-stall, even the WB stage is frozen (<code>stall_memwb = 1</code>). This is necessary because if I1 is writing back to a register while the pipeline is stalled, it would write the same value twice on the next cycle when the stall releases &mdash; potentially corrupting a forwarding path.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="flush-suppress">
+  <h2><span class="num">09</span>Why flush is suppressed during D-stall</h2>
+  <p class="lede">If you flush a pipeline register while it is frozen, you destroy the frozen instruction. That is a correctness bug.</p>
+
+  <p>Consider this scenario: a branch instruction is in EX, and a load from SDRAM is in MEM. The branch resolves as taken, which normally triggers <code>flush_id_ex = 1</code> to kill the instruction in ID/EX. But the pipeline is frozen because of the D-stall.</p>
+
+  <p>If we allow the flush, the ID/EX register gets cleared to NOP. But the instruction that <em>was</em> in ID/EX was a valid instruction that entered the pipeline before the branch. When the D-stall releases next cycle, the instruction has been destroyed. It will never execute.</p>
+
+  <p>The fix is elegant &mdash; suppress flushes during D-stall:</p>
+
+  <pre><code><span class="kw">assign</span> flush_id_ex = (load_use || control_hazard) &amp;&amp; !dmem_stall;
+<span class="kw">assign</span> flush_if_id =  control_hazard &amp;&amp; !dmem_stall;</code></pre>
+
+  <p>The <code>&& !dmem_stall</code> gate means: "only flush if the pipeline is actually moving." When the pipeline is frozen, the branch resolution in EX is also frozen &mdash; it will still be there next cycle. Once the D-stall releases, the flush will fire then, at the right time, when instructions can actually move.</p>
+
+  <p class="warn note">This is a subtle bug that unit tests rarely catch. The load-use test does not involve SDRAM. The branch test does not involve SDRAM. Only an integration test with a branch near a D-side SDRAM access reveals it.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 3: MEMORY ROUTERS                                             -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<hr>
+
+<section id="addr-decode">
+  <h2><span class="num">10</span>Address decoding</h2>
+  <p class="lede">The CPU presents a 32-bit address. The upper bits select the target device. This is "address decoding."</p>
+
+  <p>Our memory map uses the upper nibble (bits [31:28]) as the primary selector:</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 660 290" width="660">
+      <!-- Address bits -->
+      <text x="330" y="24" class="ttl" text-anchor="middle">32-bit Address Decode Tree</text>
+      <!-- Root -->
+      <rect x="250" y="40" width="160" height="30" rx="4" class="box-accent"/><text x="330" y="60" class="small" text-anchor="middle">addr[31:28]</text>
+      <!-- Branch lines -->
+      <line x1="280" y1="70" x2="100" y2="110" class="arrow"/>
+      <line x1="310" y1="70" x2="260" y2="110" class="arrow"/>
+      <line x1="350" y1="70" x2="410" y2="110" class="arrow"/>
+      <line x1="380" y1="70" x2="560" y2="110" class="arrow"/>
+      <!-- 0x0 branch -->
+      <rect x="20" y="110" width="160" height="30" rx="4" class="box-good"/><text x="100" y="130" class="small" text-anchor="middle">4'h0 : Boot ROM</text>
+      <text x="100" y="155" class="small" text-anchor="middle">addr[11:2] = word</text>
+      <!-- 0x0001 branch -->
+      <rect x="180" y="110" width="160" height="30" rx="4" class="box-good"/><text x="260" y="130" class="small" text-anchor="middle">16'h0001 : Data BRAM</text>
+      <text x="260" y="155" class="small" text-anchor="middle">addr[12:2] = word</text>
+      <!-- 0x2 branch -->
+      <rect x="340" y="110" width="140" height="30" rx="4" class="box-accent"/><text x="410" y="130" class="small" text-anchor="middle">4'h2 : SDRAM</text>
+      <text x="410" y="155" class="small" text-anchor="middle">addr[22:0] = byte</text>
+      <!-- 0x4 branch -->
+      <rect x="490" y="110" width="140" height="30" rx="4" class="box-warn"/><text x="560" y="130" class="small" text-anchor="middle">4'h4 : MMIO</text>
+      <!-- MMIO sub-decode -->
+      <line x1="530" y1="140" x2="490" y2="180" class="arrow"/>
+      <line x1="560" y1="140" x2="560" y2="180" class="arrow"/>
+      <line x1="590" y1="140" x2="630" y2="180" class="arrow"/>
+      <rect x="420" y="180" width="140" height="26" rx="4" class="box"/><text x="490" y="198" class="small" text-anchor="middle">0x4000_0000 UART TX</text>
+      <rect x="420" y="212" width="140" height="26" rx="4" class="box"/><text x="490" y="230" class="small" text-anchor="middle">0x4000_0004 UART RX</text>
+      <rect x="420" y="244" width="140" height="26" rx="4" class="box"/><text x="490" y="262" class="small" text-anchor="middle">0x4000_0010 GPIO</text>
+      <rect x="570" y="180" width="80" height="26" rx="4" class="box"/><text x="610" y="198" class="small" text-anchor="middle">Timer</text>
+    </svg>
+    <div class="caption">Fig 5. Address decode tree. The upper bits of the address select the target device. Sub-decoding narrows down to specific peripherals.</div>
+  </div>
+
+  <p>The Verilog is straightforward combinational logic:</p>
+
+  <pre><code><span class="cmt">// In imem_router.v</span>
+<span class="kw">wire</span> is_rom   = (cpu_addr[<span class="num">31</span>:<span class="num">28</span>] == <span class="num">4'h0</span>);
+<span class="kw">wire</span> is_sdram = (cpu_addr[<span class="num">31</span>:<span class="num">28</span>] == <span class="num">4'h2</span>);
+
+<span class="cmt">// In dmem_router.v</span>
+<span class="kw">wire</span> is_bram  = (dmem_addr[<span class="num">31</span>:<span class="num">16</span>] == <span class="num">16'h0001</span>);
+<span class="kw">wire</span> is_mmio  = (dmem_addr[<span class="num">31</span>:<span class="num">24</span>] == <span class="num">8'h40</span>);
+<span class="kw">wire</span> is_sdram = (dmem_addr[<span class="num">31</span>:<span class="num">28</span>] == <span class="num">4'h2</span>);</code></pre>
+
+  <p class="note">Notice the different bit ranges: BRAM uses a tighter 16-bit check (<code>16'h0001</code>) because the Boot ROM also lives at <code>4'h0</code> but at a different 64 KB page. MMIO uses an 8-bit check because the entire <code>0x4x</code> range is reserved for peripherals.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="imem-router">
+  <h2><span class="num">11</span>The imem_router</h2>
+  <p class="lede">A simple 2-way mux: ROM for boot addresses, I-cache for SDRAM addresses.</p>
+
+  <p>The instruction-side router is the simpler of the two. It has only two targets:</p>
+
+  <ul>
+    <li><strong>Boot ROM</strong> (0x0000_xxxx): Single-cycle BRAM. Always ready.</li>
+    <li><strong>I-cache</strong> (0x2000_xxxx): Backed by SDRAM. Ready depends on cache hit.</li>
+  </ul>
+
+  <div class="figure">
+    <svg viewBox="0 0 600 200" width="600">
+      <!-- CPU -->
+      <rect x="20" y="75" width="100" height="50" rx="6" class="box-accent"/><text x="70" y="105" class="ttl" text-anchor="middle">CPU IF</text>
+      <!-- Router -->
+      <rect x="180" y="55" width="120" height="90" rx="6" class="box-warn"/>
+      <text x="240" y="80" class="ttl" text-anchor="middle">imem</text>
+      <text x="240" y="96" class="ttl" text-anchor="middle">router</text>
+      <text x="240" y="130" class="small" text-anchor="middle">addr[31:28]</text>
+      <!-- ROM -->
+      <rect x="380" y="30" width="120" height="40" rx="6" class="box-good"/><text x="440" y="55" class="ttl" text-anchor="middle">Boot ROM</text>
+      <text x="440" y="82" class="small" text-anchor="middle">1-cycle, always ready</text>
+      <!-- Cache -->
+      <rect x="380" y="120" width="120" height="40" rx="6" class="box-accent"/><text x="440" y="145" class="ttl" text-anchor="middle">I-cache</text>
+      <text x="440" y="172" class="small" text-anchor="middle">1-cycle hit, ~12 miss</text>
+      <!-- Arrows -->
+      <line x1="120" y1="100" x2="172" y2="100" class="arrow"/>
+      <line x1="300" y1="80" x2="372" y2="50" class="arrow-accent"/>
+      <line x1="300" y1="120" x2="372" y2="140" class="arrow-accent"/>
+      <text x="340" y="45" class="small">4'h0</text>
+      <text x="340" y="148" class="small">4'h2</text>
+    </svg>
+    <div class="caption">Fig 6. imem_router: two-way mux selecting between Boot ROM and I-cache based on address bits [31:28].</div>
+  </div>
+
+  <p>The data output and ready signal are pure combinational muxes:</p>
+
+  <pre><code><span class="kw">assign</span> imem_data  = is_rom ? rom_data : cache_data;
+<span class="kw">assign</span> imem_ready = is_rom ? <span class="num">1'b1</span> : (is_sdram ? cache_ready : <span class="num">1'b1</span>);</code></pre>
+
+  <p>The fallthrough case (<code>1'b1</code> for unknown addresses) prevents accidental stalls if the CPU briefly reads from an unmapped region &mdash; it will get garbage data, but the pipeline will not deadlock.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="dmem-router">
+  <h2><span class="num">12</span>The dmem_router</h2>
+  <p class="lede">Three targets: BRAM (stack), MMIO (peripherals), SDRAM (heap). Each has different ready semantics.</p>
+
+  <p>The data-side router is more complex because:</p>
+  <ul>
+    <li>It handles both reads <em>and</em> writes (imem_router is read-only)</li>
+    <li>Write-enable signals must be fanned out only to the selected target</li>
+    <li>The ready signal depends on whether this is a read or write to SDRAM</li>
+  </ul>
+
+  <h3>Write-enable fanout</h3>
+  <p>Each target only sees its write-enable when it is the selected device. Otherwise, we would corrupt BRAM when writing to MMIO:</p>
+
+  <pre><code><span class="kw">assign</span> bram_we = is_bram ? dmem_we : <span class="num">4'b0</span>;
+<span class="kw">assign</span> mmio_we = is_mmio ? dmem_we : <span class="num">4'b0</span>;</code></pre>
+
+  <h3>Ready signal generation</h3>
+  <p>BRAM and MMIO are always single-cycle, so <code>ready = 1</code>. SDRAM is different &mdash; and reads differ from writes:</p>
+
+  <pre><code><span class="kw">wire</span> sdram_access = is_sdram &amp;&amp; (|dmem_we || dmem_re);
+
+<span class="kw">wire</span> sdram_ready = sdram_access ?
+    (sdram_req_we ? sdram_req_ready : sdram_rsp_valid) :
+    <span class="num">1'b1</span>;
+
+<span class="kw">assign</span> dmem_ready = is_sdram ? sdram_ready : <span class="num">1'b1</span>;</code></pre>
+
+  <p>For an SDRAM <strong>write</strong>: ready when the arbiter accepts the request (<code>req_ready</code>). For an SDRAM <strong>read</strong>: ready when the response arrives (<code>rsp_valid</code>). When there is no SDRAM access, ready is always 1 &mdash; we do not want idle cycles to stall the pipeline.</p>
+
+  <p class="note">The <code>sdram_access</code> guard is critical. Without it, every cycle where the address register holds an SDRAM address (but no access is happening) would stall the pipeline waiting for a response that was never requested.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 4: THE FULL SYSTEM                                            -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<hr>
+
+<section id="wiring">
+  <h2><span class="num">13</span>The complete wiring diagram</h2>
+  <p class="lede">Every module, every bus, every wire &mdash; from CPU to SDRAM pins.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 800 440" width="800">
+      <!-- CPU -->
+      <rect x="20" y="160" width="110" height="100" rx="8" class="box-accent"/>
+      <text x="75" y="195" class="ttl" text-anchor="middle">RV32IM</text>
+      <text x="75" y="215" class="ttl" text-anchor="middle">CPU</text>
+      <text x="75" y="235" class="small" text-anchor="middle">5-stage pipe</text>
+
+      <!-- imem arrow -->
+      <line x1="130" y1="190" x2="175" y2="190" class="arrow-accent"/>
+      <text x="155" y="184" class="small">imem</text>
+
+      <!-- dmem arrow -->
+      <line x1="130" y1="240" x2="175" y2="240" class="arrow-warn"/>
+      <text x="155" y="234" class="small">dmem</text>
+
+      <!-- imem_router -->
+      <rect x="180" y="140" width="110" height="60" rx="6" class="box-warn"/>
+      <text x="235" y="165" class="ttl" text-anchor="middle">imem</text>
+      <text x="235" y="182" class="ttl" text-anchor="middle">router</text>
+
+      <!-- dmem_router -->
+      <rect x="180" y="220" width="110" height="60" rx="6" class="box-warn"/>
+      <text x="235" y="245" class="ttl" text-anchor="middle">dmem</text>
+      <text x="235" y="262" class="ttl" text-anchor="middle">router</text>
+
+      <!-- Boot ROM -->
+      <rect x="340" y="40" width="100" height="40" rx="6" class="box-good"/>
+      <text x="390" y="60" class="ttl" text-anchor="middle">Boot ROM</text>
+      <text x="390" y="90" class="small" text-anchor="middle">4 KB BRAM</text>
+      <line x1="290" y1="155" x2="335" y2="60" class="arrow"/>
+
+      <!-- I-cache -->
+      <rect x="340" y="130" width="100" height="50" rx="6" class="box-accent"/>
+      <text x="390" y="152" class="ttl" text-anchor="middle">I-cache</text>
+      <text x="390" y="168" class="small" text-anchor="middle">4 KB DM</text>
+      <line x1="290" y1="175" x2="335" y2="155" class="arrow-accent"/>
+
+      <!-- Data BRAM -->
+      <rect x="340" y="210" width="100" height="40" rx="6" class="box-good"/>
+      <text x="390" y="230" class="ttl" text-anchor="middle">Data BRAM</text>
+      <text x="390" y="260" class="small" text-anchor="middle">8 KB</text>
+      <line x1="290" y1="235" x2="335" y2="230" class="arrow"/>
+
+      <!-- MMIO -->
+      <rect x="340" y="280" width="100" height="40" rx="6" class="box-warn"/>
+      <text x="390" y="300" class="ttl" text-anchor="middle">MMIO</text>
+      <text x="390" y="330" class="small" text-anchor="middle">UART/GPIO/Timer</text>
+      <line x1="290" y1="260" x2="335" y2="300" class="arrow"/>
+
+      <!-- Arbiter -->
+      <rect x="510" y="160" width="100" height="80" rx="6" class="box"/>
+      <text x="560" y="195" class="ttl" text-anchor="middle">SDRAM</text>
+      <text x="560" y="215" class="ttl" text-anchor="middle">Arbiter</text>
+
+      <!-- I-cache to arbiter -->
+      <line x1="440" y1="155" x2="505" y2="185" class="arrow-accent"/>
+      <text x="470" y="162" class="small">I-port</text>
+
+      <!-- D-side to arbiter -->
+      <line x1="290" y1="270" x2="505" y2="220" class="arrow-warn"/>
+      <text x="465" y="235" class="small">D-port</text>
+
+      <!-- SDRAM Controller -->
+      <rect x="660" y="170" width="110" height="60" rx="6" class="box-accent"/>
+      <text x="715" y="195" class="ttl" text-anchor="middle">SDRAM</text>
+      <text x="715" y="212" class="ttl" text-anchor="middle">Controller</text>
+      <line x1="610" y1="200" x2="655" y2="200" class="arrow"/>
+
+      <!-- SDRAM chip -->
+      <rect x="680" y="280" width="80" height="50" rx="6" class="box-good"/>
+      <text x="720" y="302" class="ttl" text-anchor="middle">HY57V</text>
+      <text x="720" y="318" class="ttl" text-anchor="middle">SDRAM</text>
+      <text x="720" y="345" class="small" text-anchor="middle">8 MB</text>
+      <line x1="715" y1="230" x2="715" y2="275" class="arrow"/>
+
+      <!-- ready signals back to CPU -->
+      <path d="M235,140 L235,120 L75,120 L75,155" class="arrow-accent" style="stroke-dasharray:4 3"/>
+      <text x="155" y="115" class="small" style="fill:#6ee7b7">imem_ready</text>
+      <path d="M235,280 L235,320 L75,320 L75,265" class="arrow-warn" style="stroke-dasharray:4 3"/>
+      <text x="155" y="335" class="small" style="fill:#fbbf24">dmem_ready</text>
+
+      <!-- Legend -->
+      <text x="20" y="410" class="small" style="fill:var(--accent-2)">Solid arrows: data/address paths</text>
+      <text x="20" y="425" class="small" style="fill:var(--accent)">Dashed arrows: ready/stall signals back to CPU</text>
+    </svg>
+    <div class="caption">Fig 7. Complete system block diagram. The CPU connects to two routers. Each router fans out to fast local memory and to the shared SDRAM arbiter. The arbiter serializes I-cache and D-side requests to the single SDRAM controller.</div>
+  </div>
+
+  <p>Key architectural observations:</p>
+  <ul>
+    <li>The I-cache and D-side share a single SDRAM controller through the arbiter. The arbiter uses fixed priority: D-side wins over I-cache (data accesses are latency-critical; instruction fetches can be retried).</li>
+    <li>The ready signals flow backwards through the routers into the hazard unit, forming a feedback loop from memory to pipeline control.</li>
+    <li>MMIO has no path to SDRAM &mdash; it is handled entirely within the FPGA, always single-cycle.</li>
+  </ul>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="boot-seq">
+  <h2><span class="num">14</span>Boot sequence</h2>
+  <p class="lede">What happens from power-on to the first instruction executing.</p>
+
+  <p>The boot sequence is a carefully ordered series of events:</p>
+
+  <ol>
+    <li><strong>Power applied</strong>. The 50 MHz oscillator starts. The PLL begins locking.</li>
+    <li><strong>PLL lock</strong>. After ~1 ms, <code>pll_locked</code> goes high. Until then, the reset synchronizer holds everything in reset.</li>
+    <li><strong>Reset synchronizer</strong>. Two flip-flops sync the async reset to the clock domain. After 2 cycles with <code>pll_locked = 1</code>, <code>rst_n</code> goes high.</li>
+    <li><strong>SDRAM init</strong>. The SDRAM controller runs its initialization sequence (200 us wait, precharge, 2x auto-refresh, mode register set). During this time, <code>init_done = 0</code>. The CPU is already running from Boot ROM, which does not touch SDRAM yet.</li>
+    <li><strong>Boot ROM starts</strong>. PC = <code>0x0000_0000</code>. The CPU fetches from Boot ROM (BRAM). <code>imem_ready = 1</code> immediately. The bootloader code begins executing.</li>
+    <li><strong>Bootloader runs</strong>. The bootloader code polls UART, receives a program over serial, writes it to SDRAM (by now <code>init_done = 1</code>), then jumps to <code>0x2000_0000</code>.</li>
+    <li><strong>SDRAM execution begins</strong>. PC changes to <code>0x2000_0000</code>. imem_router switches from ROM to I-cache. First access is a compulsory miss. The cache fills from SDRAM. The program runs.</li>
+  </ol>
+
+  <p>The reset synchronizer Verilog is compact but critical for metastability prevention:</p>
+
+  <pre><code><span class="kw">reg</span> [<span class="num">1</span>:<span class="num">0</span>] rst_sync;
+<span class="kw">always</span> @(<span class="kw">posedge</span> clk_cpu <span class="kw">or negedge</span> rst_btn_n)
+    <span class="kw">if</span> (!rst_btn_n) rst_sync &lt;= <span class="num">2'b00</span>;
+    <span class="kw">else</span>            rst_sync &lt;= {rst_sync[<span class="num">0</span>], <span class="num">1'b1</span>};
+
+<span class="kw">wire</span> rst_n = rst_sync[<span class="num">1</span>] &amp; pll_locked;</code></pre>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="memmap">
+  <h2><span class="num">15</span>The memory map</h2>
+  <p class="lede">Every address range, what backs it, and how fast it responds.</p>
+
+  <table>
+    <tr><th>Address Range</th><th>Size</th><th>Backing</th><th>Access</th><th>Latency</th></tr>
+    <tr>
+      <td class="mono">0x0000_0000 &ndash; 0x0000_0FFF</td>
+      <td>4 KB</td><td>BRAM (boot ROM)</td>
+      <td>Read-only (I-side)</td><td>1 cycle</td>
+    </tr>
+    <tr>
+      <td class="mono">0x0001_0000 &ndash; 0x0001_1FFF</td>
+      <td>8 KB</td><td>BRAM (data RAM)</td>
+      <td>Read/write (D-side)</td><td>1 cycle</td>
+    </tr>
+    <tr>
+      <td class="mono">0x2000_0000 &ndash; 0x207F_FFFF</td>
+      <td>8 MB</td><td>SDRAM (HY57V641620ET-7)</td>
+      <td>Read/write (I+D)</td><td>~6-12 cycles</td>
+    </tr>
+    <tr>
+      <td class="mono">0x4000_0000</td>
+      <td>4 B</td><td>UART TX register</td>
+      <td>Read: bit[0]=ready. Write: send byte</td><td>1 cycle</td>
+    </tr>
+    <tr>
+      <td class="mono">0x4000_0004</td>
+      <td>4 B</td><td>UART RX register</td>
+      <td>Read: {23'b0, valid, data[7:0]}</td><td>1 cycle</td>
+    </tr>
+    <tr>
+      <td class="mono">0x4000_0010</td>
+      <td>4 B</td><td>GPIO (LEDs)</td>
+      <td>Read/write: bits[3:0]</td><td>1 cycle</td>
+    </tr>
+    <tr>
+      <td class="mono">0x4000_0020</td>
+      <td>4 B</td><td>Timer (mtime)</td>
+      <td>Read-only: 32-bit counter</td><td>1 cycle</td>
+    </tr>
+    <tr>
+      <td class="mono">0x5000_0000+</td>
+      <td>TBD</td><td>VGA frame-buffer</td>
+      <td>Planned (future)</td><td>TBD</td>
+    </tr>
+  </table>
+
+  <p class="note">The UART RX read format packs validity and data into a single 32-bit word: <code>{23'd0, uart_rx_valid, uart_rx_data[7:0]}</code>. Reading this address also clears the valid flag, so the CPU does not need a separate acknowledge write.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 5: UART FROM SCRATCH                                          -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<hr>
+
+<section id="uart-what">
+  <h2><span class="num">16</span>What UART is</h2>
+  <p class="lede">Universal Asynchronous Receiver/Transmitter. Two wires, no clock. The simplest way to talk to a computer.</p>
+
+  <p>UART is a serial communication protocol that predates USB, Ethernet, and even most personal computers. It sends data one bit at a time over a single wire, using a pre-agreed timing (baud rate) instead of a shared clock signal. This makes it "asynchronous" &mdash; the two sides do not share a clock.</p>
+
+  <h3>The frame format</h3>
+  <p>A UART frame consists of:</p>
+  <ul>
+    <li><strong>Idle state</strong>: the line sits high (logic 1) when nothing is being sent.</li>
+    <li><strong>Start bit</strong>: the line drops low (logic 0) for one bit period. This tells the receiver "a byte is coming."</li>
+    <li><strong>Data bits</strong>: 8 bits, sent LSB first. Each bit is held for one bit period.</li>
+    <li><strong>Stop bit</strong>: the line goes high (logic 1) for one bit period. This guarantees a rising edge before the next start bit.</li>
+  </ul>
+
+  <div class="figure">
+    <svg viewBox="0 0 740 140" width="740">
+      <!-- Timing line -->
+      <line x1="30" y1="90" x2="730" y2="90" class="gridline"/>
+      <text x="15" y="55" class="small">1</text>
+      <text x="15" y="95" class="small">0</text>
+
+      <!-- Idle high -->
+      <line x1="30" y1="50" x2="80" y2="50" style="stroke:#6ee7b7;stroke-width:2"/>
+      <text x="55" y="38" class="small" text-anchor="middle">IDLE</text>
+
+      <!-- Start bit (drop to 0) -->
+      <line x1="80" y1="50" x2="80" y2="90" style="stroke:#6ee7b7;stroke-width:2"/>
+      <line x1="80" y1="90" x2="140" y2="90" style="stroke:#fbbf24;stroke-width:2"/>
+      <text x="110" y="108" class="small" text-anchor="middle" style="fill:#fbbf24">START</text>
+
+      <!-- D0=1 -->
+      <line x1="140" y1="90" x2="140" y2="50" style="stroke:#6ee7b7;stroke-width:2"/>
+      <line x1="140" y1="50" x2="200" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="170" y="43" class="small" text-anchor="middle" style="fill:#60a5fa">D0</text>
+
+      <!-- D1=0 -->
+      <line x1="200" y1="50" x2="200" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="200" y1="90" x2="260" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="230" y="108" class="small" text-anchor="middle" style="fill:#60a5fa">D1</text>
+
+      <!-- D2=1 -->
+      <line x1="260" y1="90" x2="260" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="260" y1="50" x2="320" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="290" y="43" class="small" text-anchor="middle" style="fill:#60a5fa">D2</text>
+
+      <!-- D3=0 -->
+      <line x1="320" y1="50" x2="320" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="320" y1="90" x2="380" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="350" y="108" class="small" text-anchor="middle" style="fill:#60a5fa">D3</text>
+
+      <!-- D4=1 -->
+      <line x1="380" y1="90" x2="380" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="380" y1="50" x2="440" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="410" y="43" class="small" text-anchor="middle" style="fill:#60a5fa">D4</text>
+
+      <!-- D5=0 -->
+      <line x1="440" y1="50" x2="440" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="440" y1="90" x2="500" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="470" y="108" class="small" text-anchor="middle" style="fill:#60a5fa">D5</text>
+
+      <!-- D6=1 -->
+      <line x1="500" y1="90" x2="500" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="500" y1="50" x2="560" y2="50" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="530" y="43" class="small" text-anchor="middle" style="fill:#60a5fa">D6</text>
+
+      <!-- D7=0 -->
+      <line x1="560" y1="50" x2="560" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="560" y1="90" x2="620" y2="90" style="stroke:#60a5fa;stroke-width:2"/>
+      <text x="590" y="108" class="small" text-anchor="middle" style="fill:#60a5fa">D7</text>
+
+      <!-- Stop bit -->
+      <line x1="620" y1="90" x2="620" y2="50" style="stroke:#6ee7b7;stroke-width:2"/>
+      <line x1="620" y1="50" x2="680" y2="50" style="stroke:#6ee7b7;stroke-width:2"/>
+      <text x="650" y="38" class="small" text-anchor="middle" style="fill:#6ee7b7">STOP</text>
+
+      <!-- Idle after -->
+      <line x1="680" y1="50" x2="730" y2="50" style="stroke:#6ee7b7;stroke-width:2"/>
+      <text x="705" y="38" class="small" text-anchor="middle">IDLE</text>
+
+      <!-- Bit period annotation -->
+      <line x1="80" y1="120" x2="140" y2="120" class="arrow"/>
+      <text x="110" y="135" class="small" text-anchor="middle">1 bit = 8.68 us</text>
+    </svg>
+    <div class="caption">Fig 8. UART 8-N-1 frame format. Example byte 0x55 (alternating bits). Each bit lasts 1/115200 seconds = 8.68 microseconds. Total frame: 10 bits = 86.8 us.</div>
+  </div>
+
+  <h3>Baud rate</h3>
+  <p>We use 115200 baud (bits per second). At a 50 MHz clock, each bit lasts <code>50,000,000 / 115,200 = 434 clock cycles</code>. This number &mdash; <strong>CLKS_PER_BIT = 434</strong> &mdash; is the fundamental timing constant in both the transmitter and receiver.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="uart-tx">
+  <h2><span class="num">17</span>The TX path</h2>
+  <p class="lede">A shift register, a baud counter, and a bit counter. That is the entire transmitter.</p>
+
+  <p>The transmitter (<code>rtl/peripherals/uart_tx.v</code>) works as follows:</p>
+
+  <ol>
+    <li>CPU writes a byte to <code>0x4000_0000</code>. The router asserts <code>valid = 1</code> with the byte on <code>din[7:0]</code>.</li>
+    <li>The transmitter loads the byte into a 10-bit shift register: <code>{1'b1, din, 1'b0}</code> (stop bit, 8 data bits, start bit).</li>
+    <li>It immediately drives the start bit (0) on the TX line.</li>
+    <li>Every 434 clock cycles (<code>baud_tick</code>), it shifts the register right and drives the next bit.</li>
+    <li>After 10 shifts (start + 8 data + stop), <code>bit_cnt</code> reaches 0 and <code>ready</code> goes high.</li>
+  </ol>
+
+  <pre><code><span class="kw">always</span> @(<span class="kw">posedge</span> clk <span class="kw">or negedge</span> rst_n) <span class="kw">begin</span>
+    <span class="kw">if</span> (!rst_n) <span class="kw">begin</span>
+        tx      &lt;= <span class="num">1'b1</span>;          <span class="cmt">// idle high</span>
+        shift   &lt;= <span class="num">10'h3FF</span>;       <span class="cmt">// all ones (idle)</span>
+        bit_cnt &lt;= <span class="num">4'd0</span>;
+    <span class="kw">end else if</span> (ready &amp;&amp; valid) <span class="kw">begin</span>
+        shift   &lt;= {<span class="num">1'b1</span>, din, <span class="num">1'b0</span>};  <span class="cmt">// STOP | D7..D0 | START</span>
+        bit_cnt &lt;= <span class="num">4'd10</span>;
+        tx      &lt;= <span class="num">1'b0</span>;                <span class="cmt">// drive START immediately</span>
+    <span class="kw">end else if</span> (!ready &amp;&amp; baud_tick) <span class="kw">begin</span>
+        shift   &lt;= {<span class="num">1'b1</span>, shift[<span class="num">9</span>:<span class="num">1</span>]};  <span class="cmt">// shift right, fill with 1</span>
+        tx      &lt;= shift[<span class="num">1</span>];             <span class="cmt">// next bit</span>
+        bit_cnt &lt;= bit_cnt - <span class="num">4'd1</span>;
+    <span class="kw">end</span>
+<span class="kw">end</span></code></pre>
+
+  <p>The <code>ready</code> signal is simply <code>bit_cnt == 0</code>. The CPU can poll this at <code>0x4000_0000</code>: bit 0 of the read data tells whether the transmitter is idle.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="uart-rx">
+  <h2><span class="num">18</span>The RX path</h2>
+  <p class="lede">Edge detection, half-bit sampling, a 4-state FSM. The receiver is harder than the transmitter because it must recover timing from the data.</p>
+
+  <p>The receiver (<code>rtl/peripherals/uart_rx.v</code>) faces a fundamental challenge: it has no clock from the sender. It must detect the start bit edge and then sample each subsequent bit at the <em>center</em> of the bit period, where the signal is most stable.</p>
+
+  <h3>Double-flop synchronizer</h3>
+  <p>The RX line comes from an external device on a different clock domain. To prevent metastability, we pass it through two flip-flops:</p>
+
+  <pre><code><span class="kw">reg</span> rx_s1, rx_s2;
+<span class="kw">always</span> @(<span class="kw">posedge</span> clk) <span class="kw">begin</span>
+    rx_s1 &lt;= rx;
+    rx_s2 &lt;= rx_s1;
+<span class="kw">end</span>
+<span class="kw">wire</span> rx_in = rx_s2;</code></pre>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 180" width="700">
+      <!-- Signal line -->
+      <text x="15" y="32" class="small">RX</text>
+      <!-- Idle -->
+      <line x1="50" y1="30" x2="100" y2="30" style="stroke:#6ee7b7;stroke-width:2"/>
+      <!-- Start bit -->
+      <line x1="100" y1="30" x2="100" y2="80" style="stroke:#fbbf24;stroke-width:2"/>
+      <line x1="100" y1="80" x2="200" y2="80" style="stroke:#fbbf24;stroke-width:2"/>
+      <!-- D0 -->
+      <line x1="200" y1="80" x2="200" y2="30" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="200" y1="30" x2="300" y2="30" style="stroke:#60a5fa;stroke-width:2"/>
+      <!-- D1 -->
+      <line x1="300" y1="30" x2="300" y2="80" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="300" y1="80" x2="400" y2="80" style="stroke:#60a5fa;stroke-width:2"/>
+      <!-- D2 -->
+      <line x1="400" y1="80" x2="400" y2="30" style="stroke:#60a5fa;stroke-width:2"/>
+      <line x1="400" y1="30" x2="500" y2="30" style="stroke:#60a5fa;stroke-width:2"/>
+
+      <!-- Sample points -->
+      <circle cx="150" cy="80" r="5" fill="#f87171" stroke="none"/>
+      <text x="150" y="105" class="small" text-anchor="middle" style="fill:#f87171">verify</text>
+      <text x="150" y="118" class="small" text-anchor="middle" style="fill:#f87171">start</text>
+
+      <circle cx="250" cy="30" r="5" fill="#f87171" stroke="none"/>
+      <text x="250" y="22" class="small" text-anchor="middle" style="fill:#f87171">sample D0</text>
+
+      <circle cx="350" cy="80" r="5" fill="#f87171" stroke="none"/>
+      <text x="350" y="105" class="small" text-anchor="middle" style="fill:#f87171">sample D1</text>
+
+      <circle cx="450" cy="30" r="5" fill="#f87171" stroke="none"/>
+      <text x="450" y="22" class="small" text-anchor="middle" style="fill:#f87171">sample D2</text>
+
+      <!-- Half-bit annotation -->
+      <line x1="100" y1="140" x2="100" y2="150" style="stroke:var(--muted);stroke-width:1"/>
+      <line x1="150" y1="140" x2="150" y2="150" style="stroke:var(--muted);stroke-width:1"/>
+      <line x1="100" y1="145" x2="150" y2="145" class="arrow"/>
+      <text x="125" y="165" class="small" text-anchor="middle">HALF_BIT</text>
+      <text x="125" y="178" class="small" text-anchor="middle">= 217 clks</text>
+
+      <!-- Full bit annotation -->
+      <line x1="150" y1="140" x2="150" y2="150" style="stroke:var(--muted);stroke-width:1"/>
+      <line x1="250" y1="140" x2="250" y2="150" style="stroke:var(--muted);stroke-width:1"/>
+      <line x1="150" y1="145" x2="250" y2="145" class="arrow-accent"/>
+      <text x="200" y="165" class="small" text-anchor="middle" style="fill:#6ee7b7">CLKS_PER_BIT</text>
+      <text x="200" y="178" class="small" text-anchor="middle" style="fill:#6ee7b7">= 434 clks</text>
+    </svg>
+    <div class="caption">Fig 9. UART RX sampling strategy. After detecting the start bit falling edge, wait HALF_BIT (217 cycles) to reach the center of the start bit. Verify it is still low (not a glitch). Then sample every CLKS_PER_BIT (434 cycles) for 8 data bits.</div>
+  </div>
+
+  <h3>The 4-state FSM</h3>
+  <table>
+    <tr><th>State</th><th>Action</th><th>Next State</th></tr>
+    <tr><td class="mono">S_IDLE</td><td>Wait for rx_in = 0 (start bit falling edge)</td><td>S_START</td></tr>
+    <tr><td class="mono">S_START</td><td>Count to HALF_BIT. If rx still 0, valid start. Else glitch, back to IDLE.</td><td>S_DATA or S_IDLE</td></tr>
+    <tr><td class="mono">S_DATA</td><td>Sample at CLKS_PER_BIT intervals. Shift into register LSB-first. After 8 bits:</td><td>S_STOP</td></tr>
+    <tr><td class="mono">S_STOP</td><td>Wait one full bit period. Latch dout. Assert valid.</td><td>S_IDLE</td></tr>
+  </table>
+
+  <p>The half-bit offset is the key insight. By waiting half a bit period after the start edge, we align all subsequent samples to the <em>center</em> of each bit cell, maximizing noise margin. This is why UART works even when the two clocks differ by a few percent.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="mmio">
+  <h2><span class="num">19</span>MMIO mapping</h2>
+  <p class="lede">Memory-mapped I/O means the CPU uses LW and SW to talk to hardware. No special instructions needed.</p>
+
+  <p>In a memory-mapped architecture, peripherals appear at specific memory addresses. The CPU does not need IN/OUT instructions or special I/O bus protocols. A store to <code>0x4000_0000</code> writes a byte to the UART. A load from <code>0x4000_0004</code> reads the received byte and its validity flag.</p>
+
+  <p>The MMIO read mux in <code>top.v</code> selects the right data based on the address:</p>
+
+  <pre><code><span class="kw">always</span> @(*) <span class="kw">begin</span>
+    <span class="kw">if</span> (dmem_addr == `ADDR_UART)
+        mmio_rdata = {<span class="num">31'd0</span>, uart_ready};          <span class="cmt">// bit[0] = TX idle</span>
+    <span class="kw">else if</span> (dmem_addr == `ADDR_UART_RX)
+        mmio_rdata = {<span class="num">23'd0</span>, uart_rx_valid, uart_rx_data};  <span class="cmt">// [8]=valid, [7:0]=data</span>
+    <span class="kw">else if</span> (dmem_addr == `ADDR_GPIO)
+        mmio_rdata = {<span class="num">28'd0</span>, gpio_out};
+    <span class="kw">else if</span> (dmem_addr == `ADDR_TIMER)
+        mmio_rdata = mtime;
+    <span class="kw">else</span>
+        mmio_rdata = <span class="num">32'd0</span>;
+<span class="kw">end</span></code></pre>
+
+  <p>UART RX has a special behavior: reading the register also clears the valid flag. This is implemented as a side-effect wire:</p>
+
+  <pre><code><span class="kw">assign</span> uart_rx_clear = dmem_re &amp;&amp; (dmem_addr == `ADDR_UART_RX);</code></pre>
+
+  <p>This means the CPU can poll in a tight loop: <code>LW x2, 0(uart_rx_base)</code>, check bit 8, branch if zero. When a byte arrives, reading it automatically acknowledges it.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="polling">
+  <h2><span class="num">20</span>Polling vs interrupts</h2>
+  <p class="lede">We use polling because it is simpler. Interrupts would require CSR support, trap vectors, and context save/restore.</p>
+
+  <h3>Polling (what we use)</h3>
+  <p>The CPU sits in a loop, repeatedly reading the UART status register until data arrives:</p>
+
+  <pre><code><span class="cmt">; Poll UART RX until a byte arrives</span>
+poll:
+    LW   x2, 0(x20)        <span class="cmt">; x20 = 0x4000_0004 (UART RX addr)</span>
+    SRLI x3, x2, 8          <span class="cmt">; shift bit[8] (valid) to bit[0]</span>
+    BEQ  x3, x0, poll       <span class="cmt">; if not valid, keep polling</span>
+    ANDI x4, x2, 0xFF       <span class="cmt">; extract data byte</span></code></pre>
+
+  <p>This wastes CPU cycles spinning, but for a bootloader that is fine &mdash; there is nothing else to do while waiting for serial data.</p>
+
+  <h3>Interrupts (what we do not have)</h3>
+  <p>An interrupt-driven approach would let the CPU do useful work while waiting. When a byte arrives, the UART asserts an interrupt line. The CPU saves its context, jumps to an interrupt handler, reads the byte, and returns. This requires:</p>
+
+  <ul>
+    <li>RISC-V CSR registers (<code>mstatus</code>, <code>mie</code>, <code>mtvec</code>, <code>mepc</code>, <code>mcause</code>)</li>
+    <li>Trap entry/exit logic in the pipeline</li>
+    <li>An interrupt controller to prioritize multiple sources</li>
+    <li>Context save/restore in software</li>
+  </ul>
+
+  <p>This is substantial complexity. For our bootloader use case, polling is the right choice.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 6: BOOTLOADER                                                 -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<hr>
+
+<section id="why-boot">
+  <h2><span class="num">21</span>Why bootloaders exist</h2>
+  <p class="lede">The chicken-and-egg problem: you need code in memory to run, but you need to run code to put things in memory.</p>
+
+  <p>When the FPGA powers on, SDRAM is empty. The CPU needs instructions to execute. Where do they come from?</p>
+
+  <p>The answer is a two-stage boot process:</p>
+
+  <ol>
+    <li><strong>Stage 0: Boot ROM</strong>. A small program is baked into the FPGA bitstream as BRAM initialization data (<code>boot.hex</code>). This is the bootloader. It is always present, always at address 0x0000_0000, and always runs first.</li>
+    <li><strong>Stage 1: SDRAM</strong>. The bootloader receives a program over UART and writes it to SDRAM starting at 0x2000_0000. Then it jumps to that address, handing control to the loaded program.</li>
+  </ol>
+
+  <p>This is the same pattern used by every computer ever built. Your x86 PC has a BIOS/UEFI ROM that loads the OS from disk. Our FPGA has a boot ROM that loads the program from UART. Same concept, smaller scale.</p>
+
+  <p class="note">The boot ROM is limited to 4 KB (1024 words). Our bootloader uses approximately 55 instructions (220 bytes), leaving plenty of room. The constraint is BRAM blocks on the Cyclone IV &mdash; each M9K block gives 9 Kbits = 1152 bytes, so 4 KB uses about 4 blocks.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="protocol">
+  <h2><span class="num">22</span>Our bootloader protocol</h2>
+  <p class="lede">A minimal serial protocol: the board announces readiness, the host sends a magic byte, a length, and the data.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 600 360" width="600">
+      <!-- Vertical lifelines -->
+      <text x="150" y="24" class="ttl" text-anchor="middle">Host (PC)</text>
+      <text x="450" y="24" class="ttl" text-anchor="middle">Board (FPGA)</text>
+      <line x1="150" y1="35" x2="150" y2="340" style="stroke:var(--dim);stroke-width:1;stroke-dasharray:4 3"/>
+      <line x1="450" y1="35" x2="450" y2="340" style="stroke:var(--dim);stroke-width:1;stroke-dasharray:4 3"/>
+
+      <!-- Step 1: Board prints "RD\n" -->
+      <line x1="448" y1="60" x2="155" y2="80" class="arrow-accent"/>
+      <text x="300" y="62" class="small" text-anchor="middle" style="fill:#6ee7b7">"RD\n" (ready)</text>
+
+      <!-- Step 2: Host sends magic 0xAA -->
+      <line x1="152" y1="100" x2="445" y2="120" class="arrow-warn"/>
+      <text x="300" y="104" class="small" text-anchor="middle" style="fill:#fbbf24">0xAA (magic byte)</text>
+
+      <!-- Step 3: Host sends 4-byte length LE -->
+      <line x1="152" y1="145" x2="445" y2="165" class="arrow-warn"/>
+      <text x="300" y="148" class="small" text-anchor="middle" style="fill:#fbbf24">Length[0] (LSB)</text>
+      <line x1="152" y1="175" x2="445" y2="195" class="arrow-warn"/>
+      <text x="300" y="178" class="small" text-anchor="middle" style="fill:#fbbf24">Length[1]</text>
+      <line x1="152" y1="205" x2="445" y2="225" class="arrow-warn"/>
+      <text x="300" y="208" class="small" text-anchor="middle" style="fill:#fbbf24">Length[2]</text>
+      <line x1="152" y1="235" x2="445" y2="255" class="arrow-warn"/>
+      <text x="300" y="238" class="small" text-anchor="middle" style="fill:#fbbf24">Length[3] (MSB)</text>
+
+      <!-- Step 4: Host sends N data bytes -->
+      <rect x="140" y="265" width="320" height="30" rx="4" class="box-accent"/>
+      <text x="300" y="285" class="small" text-anchor="middle">N data bytes (program binary)</text>
+      <line x1="152" y1="280" x2="445" y2="280" class="arrow-accent"/>
+
+      <!-- Step 5: Board prints "OK\n" -->
+      <line x1="448" y1="310" x2="155" y2="330" class="arrow-accent"/>
+      <text x="300" y="312" class="small" text-anchor="middle" style="fill:#6ee7b7">"OK\n" (done, jumping)</text>
+    </svg>
+    <div class="caption">Fig 10. Bootloader protocol sequence diagram. The board signals readiness, the host sends a magic byte, a 4-byte little-endian length, then the raw program binary. The board confirms and jumps to 0x2000_0000.</div>
+  </div>
+
+  <h3>Protocol details</h3>
+  <table>
+    <tr><th>Step</th><th>Direction</th><th>Data</th><th>Purpose</th></tr>
+    <tr><td>1</td><td>Board &rarr; Host</td><td><code>"RD\n"</code> (3 bytes: 0x52, 0x44, 0x0A)</td><td>Board is ready to receive</td></tr>
+    <tr><td>2</td><td>Host &rarr; Board</td><td><code>0xAA</code></td><td>Magic byte (sync / protocol ID)</td></tr>
+    <tr><td>3</td><td>Host &rarr; Board</td><td>4 bytes, little-endian</td><td>Length of program in bytes</td></tr>
+    <tr><td>4</td><td>Host &rarr; Board</td><td>N bytes</td><td>Raw program binary</td></tr>
+    <tr><td>5</td><td>Board &rarr; Host</td><td><code>"OK\n"</code> (3 bytes: 0x4F, 0x4B, 0x0A)</td><td>Confirm receipt, about to jump</td></tr>
+  </table>
+
+  <p>The magic byte <code>0xAA</code> (10101010 in binary) serves two purposes: it is an easy-to-recognize pattern in a logic analyzer, and it confirms that the host speaks our protocol (not random noise on the serial line).</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="host-side">
+  <h2><span class="num">23</span>The host-side flow</h2>
+  <p class="lede">A Python script opens the serial port, waits for "RD", sends the binary, and waits for "OK".</p>
+
+  <p>The host-side loader is deliberately simple. Here is the conceptual flow:</p>
+
+  <pre><code><span class="cmt"># Host-side loader (Python pseudocode)</span>
+<span class="kw">import</span> serial
+
+port = serial.Serial(<span class="str">"/dev/ttyUSB0"</span>, <span class="num">115200</span>)
+
+<span class="cmt"># 1. Wait for board readiness</span>
+line = port.readline()      <span class="cmt"># blocks until "RD\n"</span>
+<span class="kw">assert</span> line == b<span class="str">"RD\n"</span>
+
+<span class="cmt"># 2. Send magic byte</span>
+port.write(bytes([<span class="num">0xAA</span>]))
+
+<span class="cmt"># 3. Read the binary file</span>
+data = open(<span class="str">"program.bin"</span>, <span class="str">"rb"</span>).read()
+
+<span class="cmt"># 4. Send 4-byte length (little-endian)</span>
+port.write(len(data).to_bytes(<span class="num">4</span>, <span class="str">"little"</span>))
+
+<span class="cmt"># 5. Send program data</span>
+port.write(data)
+
+<span class="cmt"># 6. Wait for confirmation</span>
+line = port.readline()      <span class="cmt"># blocks until "OK\n"</span>
+<span class="kw">assert</span> line == b<span class="str">"OK\n"</span>
+print(<span class="str">"Program loaded and running!"</span>)</code></pre>
+
+  <p>At 115200 baud with 10 bits per byte (8N1), the raw throughput is 11,520 bytes/second. A 100 KB program takes about 8.7 seconds to upload. A 1 MB Doom WAD would take about 90 seconds. This is acceptable for development &mdash; JTAG-based approaches are faster but require expensive hardware.</p>
+
+  <p class="note">The little-endian length encoding matters! RISC-V is a little-endian architecture, and the bootloader assembles bytes into a word using shifts. Sending MSB-first would produce the wrong length.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="boot-code">
+  <h2><span class="num">24</span>Bootloader code walkthrough</h2>
+  <p class="lede">55 hand-assembled instructions that receive a program over UART, store it to SDRAM, and jump to it.</p>
+
+  <p>The bootloader runs from Boot ROM (0x0000_0000). It uses a small set of registers with dedicated roles:</p>
+
+  <table>
+    <tr><th>Register</th><th>Role</th></tr>
+    <tr><td class="mono">x1 (ra)</td><td>Return address for subroutine calls</td></tr>
+    <tr><td class="mono">x2 (sp)</td><td>Stack pointer (0x0001_2000, top of data BRAM)</td></tr>
+    <tr><td class="mono">x10 (a0)</td><td>General argument / return value</td></tr>
+    <tr><td class="mono">x20</td><td>UART RX base address (0x4000_0004)</td></tr>
+    <tr><td class="mono">x21</td><td>UART TX base address (0x4000_0000)</td></tr>
+    <tr><td class="mono">x22</td><td>SDRAM base address (0x2000_0000)</td></tr>
+    <tr><td class="mono">x23</td><td>Byte counter / loop variable</td></tr>
+  </table>
+
+  <h3>Phase 1: Print "RD\n"</h3>
+  <pre><code><span class="cmt">; Load UART TX base and send 'R', 'D', '\n'</span>
+LUI   x21, 0x40000         <span class="cmt">; x21 = 0x4000_0000</span>
+ADDI  x10, x0, 0x52        <span class="cmt">; 'R'</span>
+JAL   x1, uart_putc        <span class="cmt">; call putc subroutine</span>
+ADDI  x10, x0, 0x44        <span class="cmt">; 'D'</span>
+JAL   x1, uart_putc
+ADDI  x10, x0, 0x0A        <span class="cmt">; '\n'</span>
+JAL   x1, uart_putc</code></pre>
+
+  <h3>Phase 2: Wait for magic byte 0xAA</h3>
+  <pre><code><span class="cmt">; Set up UART RX address</span>
+ADDI  x20, x21, 4          <span class="cmt">; x20 = 0x4000_0004</span>
+wait_magic:
+    JAL   x1, uart_getc    <span class="cmt">; receive one byte into x10</span>
+    ADDI  x11, x0, 0xAA    <span class="cmt">; expected magic (actually built with LUI+ADDI for 0xAA > 0x7F)</span>
+    BNE   x10, x11, wait_magic</code></pre>
+
+  <h3>Phase 3: Receive 4-byte length (little-endian)</h3>
+  <pre><code><span class="cmt">; Read 4 bytes, assemble into 32-bit length in x23</span>
+JAL   x1, uart_getc        <span class="cmt">; byte 0 (LSB)</span>
+ADD   x23, x10, x0         <span class="cmt">; x23 = byte0</span>
+JAL   x1, uart_getc        <span class="cmt">; byte 1</span>
+SLLI  x10, x10, 8
+OR    x23, x23, x10        <span class="cmt">; x23 |= byte1 &lt;&lt; 8</span>
+JAL   x1, uart_getc        <span class="cmt">; byte 2</span>
+SLLI  x10, x10, 16
+OR    x23, x23, x10        <span class="cmt">; x23 |= byte2 &lt;&lt; 16</span>
+JAL   x1, uart_getc        <span class="cmt">; byte 3</span>
+SLLI  x10, x10, 24
+OR    x23, x23, x10        <span class="cmt">; x23 |= byte3 &lt;&lt; 24</span></code></pre>
+
+  <h3>Phase 4: Receive N bytes, store to SDRAM</h3>
+  <pre><code><span class="cmt">; x22 = 0x2000_0000 (SDRAM base), x23 = byte count</span>
+LUI   x22, 0x20000
+ADD   x24, x22, x0         <span class="cmt">; x24 = write pointer</span>
+recv_loop:
+    BEQ   x23, x0, recv_done
+    JAL   x1, uart_getc    <span class="cmt">; byte in x10</span>
+    SB    x10, 0(x24)       <span class="cmt">; store byte to SDRAM</span>
+    ADDI  x24, x24, 1       <span class="cmt">; advance pointer</span>
+    ADDI  x23, x23, -1      <span class="cmt">; decrement count</span>
+    JAL   x0, recv_loop</code></pre>
+
+  <h3>Phase 5: Print "OK\n" and jump</h3>
+  <pre><code>recv_done:
+    ADDI  x10, x0, 0x4F    <span class="cmt">; 'O'</span>
+    JAL   x1, uart_putc
+    ADDI  x10, x0, 0x4B    <span class="cmt">; 'K'</span>
+    JAL   x1, uart_putc
+    ADDI  x10, x0, 0x0A    <span class="cmt">; '\n'</span>
+    JAL   x1, uart_putc
+    JALR  x0, x22, 0        <span class="cmt">; jump to 0x2000_0000</span></code></pre>
+
+  <h3>Subroutines</h3>
+  <pre><code><span class="cmt">; uart_putc: send byte in x10 via UART TX</span>
+uart_putc:
+    LW    x11, 0(x21)       <span class="cmt">; read TX status</span>
+    ANDI  x11, x11, 1       <span class="cmt">; bit[0] = ready</span>
+    BEQ   x11, x0, uart_putc <span class="cmt">; spin until ready</span>
+    SW    x10, 0(x21)        <span class="cmt">; write byte</span>
+    JALR  x0, x1, 0          <span class="cmt">; return</span>
+
+<span class="cmt">; uart_getc: receive byte into x10 via UART RX</span>
+uart_getc:
+    LW    x10, 0(x20)       <span class="cmt">; read RX register</span>
+    SRLI  x11, x10, 8       <span class="cmt">; valid bit to bit[0]</span>
+    BEQ   x11, x0, uart_getc <span class="cmt">; spin until valid</span>
+    ANDI  x10, x10, 0xFF    <span class="cmt">; mask data byte</span>
+    JALR  x0, x1, 0          <span class="cmt">; return</span></code></pre>
+
+  <p class="note">The <code>SB</code> (store byte) instruction in the receive loop generates a byte-lane write enable on the data bus. The dmem_router passes this to the SDRAM arbiter, which uses the <code>req_be</code> (byte enable) signal to perform a sub-word write. This is why the byte-lane logic we tested earlier matters.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════════════ -->
+<!-- PART 7: PUTTING IT TOGETHER                                        -->
+<!-- ════════════════════════════════════════════════════════════════════ -->
+
+<hr>
+
+<section id="bugs">
+  <h2><span class="num">25</span>The integration bugs we found</h2>
+  <p class="lede">Unit tests pass. Integration tests fail. Here is what we learned.</p>
+
+  <p>Integration testing revealed three classes of bugs that unit tests could never catch, because they only manifest when independently-tested modules interact:</p>
+
+  <h3>Bug 1: Write completion response missing</h3>
+  <p>The dmem_router checked <code>sdram_rsp_valid</code> for all SDRAM accesses &mdash; but write operations only receive <code>req_ready</code> (an acceptance signal), not a response. The router stalled forever waiting for a response that would never come.</p>
+  <p><strong>Fix:</strong> Split the ready logic based on read vs write:</p>
+  <pre><code><span class="kw">wire</span> sdram_ready = sdram_access ?
+    (sdram_req_we ? sdram_req_ready : sdram_rsp_valid) :
+    <span class="num">1'b1</span>;</code></pre>
+
+  <h3>Bug 2: Address convention mismatch</h3>
+  <p>The SDRAM controller expected byte addresses. The I-cache computed word-aligned addresses internally and passed <code>addr[22:2]</code> assuming the downstream would handle alignment. The arbiter expected <code>addr[22:0]</code>. Result: every cache miss fetched from the wrong SDRAM row.</p>
+  <p><strong>Fix:</strong> Establish a clear convention &mdash; all inter-module addresses are byte addresses. The controller internally strips the low bits as needed.</p>
+
+  <h3>Bug 3: Column alignment in burst reads</h3>
+  <p>The I-cache requests 8-word burst fills. The SDRAM controller uses column-address-wrap for the burst. If the starting column was not aligned to the burst length, the wrap would cross a page boundary, violating SDRAM timing and reading garbage.</p>
+  <p><strong>Fix:</strong> The cache aligns burst requests to 8-word (32-byte) boundaries by masking the low 5 bits of the address.</p>
+
+  <h3>Why integration testing matters</h3>
+  <p>Each module had passing unit tests. The SDRAM controller handled reads and writes correctly. The arbiter correctly serialized requests. The router correctly decoded addresses. But the <em>contracts between modules</em> &mdash; the address format, the response protocol, the alignment requirements &mdash; were only tested when the modules were wired together.</p>
+
+  <p class="warn note">Lesson: unit tests verify that each module does what <em>it</em> thinks is right. Integration tests verify that modules agree on what "right" means. You need both.</p>
+</section>
+
+<!-- ──────────────────────────────────────────────────────────────────── -->
+<section id="glossary">
+  <h2><span class="num">26</span>Glossary</h2>
+  <p class="lede">Quick reference for every term used in this tutorial.</p>
+
+  <table>
+    <tr><th>Term</th><th>Definition</th></tr>
+    <tr><td class="mono">Arbiter</td><td>Module that serializes requests from multiple masters (I-cache, D-side) to a single slave (SDRAM controller). Uses fixed priority in our design.</td></tr>
+    <tr><td class="mono">Baud rate</td><td>Number of signal transitions per second on a serial line. At 115200 baud with 8N1 framing, effective data rate is 11,520 bytes/sec.</td></tr>
+    <tr><td class="mono">BRAM</td><td>Block RAM. On-chip SRAM embedded in the FPGA fabric. Single-cycle latency. Limited size (Cyclone IV EP4CE6: 270 Kbits total).</td></tr>
+    <tr><td class="mono">Bubble</td><td>A NOP injected into a pipeline stage by clearing the pipeline register. Destroys the instruction that was there.</td></tr>
+    <tr><td class="mono">Byte lane</td><td>Sub-word access selection. A 4-bit write-enable where each bit controls one byte of a 32-bit word (e.g., <code>4'b0001</code> = write only byte 0).</td></tr>
+    <tr><td class="mono">Cache miss</td><td>A memory access that is not found in the cache. Requires a slow fetch from backing store (SDRAM). Our I-cache miss costs ~12 cycles.</td></tr>
+    <tr><td class="mono">CLKS_PER_BIT</td><td>Number of clock cycles per UART bit period. 50 MHz / 115200 = 434.</td></tr>
+    <tr><td class="mono">CSR</td><td>Control and Status Register. RISC-V registers for interrupt control, timer access, etc. Not implemented in our core (no interrupts).</td></tr>
+    <tr><td class="mono">D-side</td><td>Data-side memory path. Load/store instructions access memory through dmem_router.</td></tr>
+    <tr><td class="mono">dmem_ready</td><td>Signal from memory system to CPU indicating data memory operation is complete. When low, entire pipeline freezes.</td></tr>
+    <tr><td class="mono">Double-flop</td><td>Two cascaded flip-flops used to synchronize an asynchronous signal to a clock domain, reducing metastability risk.</td></tr>
+    <tr><td class="mono">Forwarding</td><td>Bypassing the register file by routing a result from a later pipeline stage directly to an earlier stage's input mux. Eliminates most data hazards without stalling.</td></tr>
+    <tr><td class="mono">Handshake</td><td>A protocol where two sides use ready/valid signals to coordinate transfers. A transfer occurs when both are high simultaneously.</td></tr>
+    <tr><td class="mono">I-cache</td><td>Instruction cache. 4 KB direct-mapped cache that buffers SDRAM instruction fetches. Turns ~12-cycle misses into 1-cycle hits.</td></tr>
+    <tr><td class="mono">I-side</td><td>Instruction-side memory path. The IF stage fetches instructions through imem_router.</td></tr>
+    <tr><td class="mono">imem_ready</td><td>Signal from memory system to CPU indicating instruction fetch is complete. When low, IF and ID stages stall while later stages drain.</td></tr>
+    <tr><td class="mono">Load-use hazard</td><td>A data dependency where an instruction in ID needs the result of a load in EX. Cannot be resolved by forwarding (data not yet available). Requires 1-cycle stall.</td></tr>
+    <tr><td class="mono">Metastability</td><td>Unpredictable flip-flop state caused by sampling an input that changes during the setup/hold window. The double-flop synchronizer reduces this risk.</td></tr>
+    <tr><td class="mono">MMIO</td><td>Memory-Mapped I/O. Peripherals accessed through normal load/store instructions at specific memory addresses. No special I/O instructions needed.</td></tr>
+    <tr><td class="mono">PLL</td><td>Phase-Locked Loop. On-chip clock generator that produces stable, phase-aligned clocks from the input oscillator.</td></tr>
+    <tr><td class="mono">Router</td><td>Address-decoding mux that directs memory accesses to the appropriate target based on address bits.</td></tr>
+    <tr><td class="mono">SDRAM</td><td>Synchronous Dynamic RAM. Off-chip memory with high density but complex timing (row activate, column read, precharge). Our chip: HY57V641620ET-7, 8 MB.</td></tr>
+    <tr><td class="mono">Stall</td><td>Holding a pipeline register so its contents persist for an extra cycle. Preserves the instruction. Used when memory is slow.</td></tr>
+    <tr><td class="mono">UART</td><td>Universal Asynchronous Receiver/Transmitter. Serial protocol using start/stop bit framing. No shared clock between sender and receiver.</td></tr>
+    <tr><td class="mono">8N1</td><td>UART framing: 8 data bits, No parity, 1 stop bit. Total frame: 10 bits (including start bit).</td></tr>
+  </table>
+</section>
+
+<hr>
+<p style="color:var(--dim);font-size:13px;text-align:center;margin-top:40px">risc-doom project &mdash; RV32IM CPU on Cyclone IV EP4CE6E22C8 &mdash; 2026</p>
+
+</main>
+</div>
+</body>
+</html>

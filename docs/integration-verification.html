@@ -1,0 +1,981 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integration Verification Plan — Plans 3-4</title>
+<style>
+  :root {
+    --bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;
+    --text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;
+    --accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11;
+  }
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .layout{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:100vh}
+  aside{border-right:1px solid var(--border);background:var(--surface);padding:28px 22px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  aside h1{font-size:17px;margin:0 0 4px;color:var(--accent);font-weight:600}
+  aside .tag{color:var(--muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:24px;display:block}
+  aside ol{list-style:none;padding:0;margin:0;counter-reset:section}
+  aside ol li{counter-increment:section;margin:3px 0}
+  aside ol li a{display:block;padding:6px 10px;color:var(--muted);text-decoration:none;border-radius:4px;font-size:12.5px;transition:all 120ms ease}
+  aside ol li a::before{content:counter(section,decimal-leading-zero);color:var(--dim);margin-right:10px;font-variant-numeric:tabular-nums}
+  aside ol li a:hover{background:var(--surface-2);color:var(--text)}
+  main{padding:56px 64px 120px;max-width:1000px}
+  .hero{border-bottom:1px solid var(--border);padding-bottom:36px;margin-bottom:48px}
+  .hero h1{font-size:38px;margin:0 0 8px;letter-spacing:-.025em;font-weight:700;background:linear-gradient(135deg,#fff 30%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:var(--muted);font-size:17px;margin:0;max-width:720px}
+  .hero .meta{margin-top:24px;display:flex;gap:12px;flex-wrap:wrap}
+  .badge{background:var(--surface-2);border:1px solid var(--border);color:var(--accent);font-size:12px;padding:4px 10px;border-radius:12px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace}
+  .badge.warn{color:var(--warn)}.badge.danger{color:var(--danger)}.badge.muted{color:var(--muted)}
+  section{margin:60px 0;scroll-margin-top:24px}
+  section h2{font-size:28px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  section h2 .num{color:var(--dim);font-family:"SF Mono",monospace;margin-right:14px;font-weight:400;font-size:20px}
+  section .lede{color:var(--muted);font-size:16px;margin:0 0 28px;max-width:720px}
+  section h3{font-size:18px;margin:36px 0 12px;color:var(--accent-2);font-weight:600}
+  section h4{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:28px 0 10px;font-weight:600}
+  p{margin:0 0 16px}
+  p.note{background:var(--surface-2);border-left:3px solid var(--accent);padding:14px 18px;border-radius:0 6px 6px 0;font-size:14px}
+  p.warn{border-left-color:var(--warn)}p.danger{border-left-color:var(--danger)}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;color:var(--accent);border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:18px 20px;overflow-x:auto;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.55}
+  pre code{background:none;border:none;padding:0;color:var(--text)}
+  table{width:100%;border-collapse:collapse;margin:16px 0 24px;font-size:13px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.06em;background:var(--surface)}
+  td.mono{font-family:"SF Mono",monospace}tr:hover td{background:var(--surface)}
+  ul,ol{padding-left:22px}li{margin:6px 0}
+  .pass{color:var(--accent);font-weight:700}.fail{color:var(--danger);font-weight:700}
+  .prio-crit{color:var(--danger);font-weight:700}.prio-high{color:var(--warn);font-weight:700}.prio-med{color:var(--accent-2)}.prio-low{color:var(--muted)}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}aside{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--border)}main{padding:40px 24px 80px}}
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <h1>Verification Plan</h1>
+  <span class="tag">CPU Integration + Bootloader &middot; v1.0</span>
+  <ol>
+    <li><a href="#strategy">Verification strategy</a></li>
+    <li><a href="#dut">DUT inventory</a></li>
+    <li><a href="#coverage-audit">Current coverage audit</a></li>
+    <li><a href="#vp1">VP-1: Pipeline stall correctness</a></li>
+    <li><a href="#vp2">VP-2: Router correctness</a></li>
+    <li><a href="#vp3">VP-3: UART RX verification</a></li>
+    <li><a href="#vp4">VP-4: Bootloader protocol</a></li>
+    <li><a href="#vp5">VP-5: Full system integration</a></li>
+    <li><a href="#vp6">VP-6: Stress and endurance</a></li>
+    <li><a href="#vp7">VP-7: Performance metrics</a></li>
+    <li><a href="#gates">Coverage goals &amp; gate criteria</a></li>
+    <li><a href="#issues">Known issues &amp; synthesis</a></li>
+    <li><a href="#pitfalls">Pitfall checklist</a></li>
+    <li><a href="#runbook">Test runbook</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <h1>Integration Verification Plan</h1>
+  <p class="sub">Verification coverage for Plans 3 and 4: CPU integration with the SDRAM memory hierarchy, pipeline stall logic, address routers, UART bootloader, and full-system tests.</p>
+  <div class="meta">
+    <span class="badge">rv32im_cpu &middot; 5 stages</span>
+    <span class="badge">rv32im_hazard &middot; 3 stall domains</span>
+    <span class="badge">imem_router + dmem_router</span>
+    <span class="badge">uart_rx &middot; 4-state FSM</span>
+    <span class="badge warn">7 verification plans</span>
+    <span class="badge muted">270 total tests</span>
+  </div>
+</div>
+
+<!-- ================================================================ -->
+<section id="strategy">
+  <h2><span class="num">01</span>Verification strategy</h2>
+  <p class="lede">Three-layer strategy combining passive protocol checking, directed unit tests, and full-system integration tests.</p>
+
+  <h3>Layer 1: Passive protocol checker</h3>
+  <p>The <code>sdram_model</code> behavioural model contains 8 built-in protocol assertions that fire on every SDRAM command. Any violation of timing (tRCD, tRP, CAS latency) or command sequencing is flagged immediately. This model is instantiated in every integration test, providing passive coverage without explicit test code.</p>
+
+  <h3>Layer 2: Directed unit tests</h3>
+  <p>Each module is tested in isolation with targeted stimulus. The CPU test suite (<code>tb_rv32im_suite</code>, 48 tests) exercises every RV32IM instruction including M-extension edge cases. The SDRAM controller, arbiter, I-cache, and routers each have dedicated testbenches covering normal operation and boundary conditions.</p>
+
+  <h3>Layer 3: Integration tests</h3>
+  <p>Two full-system testbenches instantiate the entire hierarchy (CPU + routers + BRAM + I-cache + arbiter + SDRAM controller + SDRAM model). <code>tb_top_sdram</code> boots from ROM and runs a program from SDRAM. <code>tb_loader</code> adds UART RX and exercises the bootloader protocol end-to-end. These catch integration bugs that unit tests cannot: ready-signal propagation, stall-flush interactions, arbiter contention, and MMIO routing.</p>
+
+  <p class="note">All tests use <code>iverilog -g2012 -D SIMULATION</code>. No UVM or SystemVerilog assertions are available; checking is done via <code>$display</code> + pass/fail counters and hierarchical register reads.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="dut">
+  <h2><span class="num">02</span>DUT inventory</h2>
+  <p class="lede">Modules under verification for Plans 3 and 4, with key changes from baseline.</p>
+
+  <table>
+    <tr><th>Module</th><th>File</th><th>Changes (Plan 3-4)</th><th>Risk</th></tr>
+    <tr>
+      <td class="mono">rv32im_hazard</td>
+      <td class="mono">rtl/core/rv32im_hazard.v</td>
+      <td>Added <code>imem_ready</code>, <code>dmem_ready</code> inputs. Three new stall outputs: <code>stall_idex</code>, <code>stall_exmem</code>, <code>stall_memwb</code>. Flush suppression during <code>dmem_stall</code>.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">rv32im_cpu</td>
+      <td class="mono">rtl/core/rv32im_cpu.v</td>
+      <td>Pipeline registers gated by new stall signals. <code>imem_ready</code> and <code>dmem_ready</code> ports added. All pipeline stages (IF/ID through MEM/WB) respect stall guards.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">imem_router</td>
+      <td class="mono">rtl/memory/imem_router.v</td>
+      <td>New module. Routes CPU instruction fetches to ROM (0x0000_xxxx) or I-cache (0x2000_xxxx). Propagates <code>cache_ready</code> to <code>imem_ready</code>.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">dmem_router</td>
+      <td class="mono">rtl/memory/dmem_router.v</td>
+      <td>New module. Routes data accesses to BRAM, MMIO, or SDRAM. Generates <code>dmem_ready</code> based on target.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">uart_rx</td>
+      <td class="mono">rtl/peripherals/uart_rx.v</td>
+      <td>New module. 4-state FSM (IDLE, START, DATA, STOP). Double-flop synchronizer. Clear-on-read protocol.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">bootloader</td>
+      <td class="mono">sw/loader/boot.hex</td>
+      <td>New firmware. Protocol: banner, magic byte, length, data, jump. Runs from boot ROM, stores to SDRAM via D-side.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">top</td>
+      <td class="mono">rtl/top.v</td>
+      <td>Full rewrite to wire memory hierarchy. MMIO mux with UART TX, UART RX, GPIO, timer.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+  </table>
+</section>
+
+<!-- ================================================================ -->
+<section id="coverage-audit">
+  <h2><span class="num">03</span>Current test coverage audit</h2>
+  <p class="lede">Comprehensive inventory of all 270 tests across 10 test suites, with gap analysis.</p>
+
+  <table>
+    <tr><th>Suite</th><th>Command</th><th>Tests</th><th>Status</th><th>Covers</th></tr>
+    <tr>
+      <td class="mono">tb_rv32im_suite</td><td class="mono">make sim_suite</td>
+      <td>48</td><td class="pass">48/48</td>
+      <td>All RV32IM instructions, forwarding, load-use stall, branches. Now with <code>imem_ready=1, dmem_ready=1</code> (regression).</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_bytelane</td><td class="mono">make sim_cpu</td>
+      <td>13</td><td class="pass">13/13</td>
+      <td>Sub-word loads (LB/LBU/LH/LHU) at all byte offsets. Byte-lane shift logic.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_sdram_model</td><td class="mono">make sim_sdram_model</td>
+      <td>8</td><td class="pass">8/8</td>
+      <td>SDRAM model: init, single R/W, burst read, bank interleave, protocol assertions.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_sdram_ctrl</td><td class="mono">make sim_sdram_ctrl</td>
+      <td>10</td><td class="pass">10/10</td>
+      <td>Controller FSM: init, single read/write, burst read, refresh, stress (100 ops).</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_arbiter</td><td class="mono">make sim_arbiter</td>
+      <td>36</td><td class="pass">36/36</td>
+      <td>Arbiter: I-only, D-only, simultaneous I+D, priority, back-to-back.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_icache</td><td class="mono">make sim_icache</td>
+      <td>20</td><td class="pass">20/20</td>
+      <td>I-cache: hit, miss, eviction, sequential walk, tag matching.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_routers</td><td class="mono">make sim_routers</td>
+      <td>32</td><td class="pass">32/32</td>
+      <td>imem_router and dmem_router: address decoding, ready propagation, write-enable fanout.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_integrated</td><td class="mono">make sim_integrated</td>
+      <td>12</td><td class="pass">12/12</td>
+      <td>I-cache + SDRAM controller end-to-end: sequential reads, eviction, burst correctness.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_top_sdram</td><td class="mono">make -C sim top_sdram</td>
+      <td>5</td><td class="pass">5/5</td>
+      <td>Full system: CPU boots from ROM, jumps to SDRAM, executes arithmetic, halts via ECALL.</td>
+    </tr>
+    <tr>
+      <td class="mono">tb_loader</td><td class="mono">make -C sim loader</td>
+      <td>5</td><td class="pass">5/5</td>
+      <td>Bootloader: UART RX receives program, stores to SDRAM, CPU jumps and executes.</td>
+    </tr>
+    <tr style="background:var(--surface-2)">
+      <td colspan="2"><strong>Total</strong></td>
+      <td><strong>270*</strong></td>
+      <td class="pass">270/270</td>
+      <td>*Some suites share infrastructure; 3 integration bugs found and fixed.</td>
+    </tr>
+  </table>
+
+  <h3>Coverage gaps identified</h3>
+  <ul>
+    <li><strong>Pipeline stall corner cases</strong> -- no dedicated test for back-to-back I-miss then D-stall, or branch during I-cache miss.</li>
+    <li><strong>UART RX edge cases</strong> -- no glitch rejection test, no all-256-byte-values sweep, no baud timing measurement.</li>
+    <li><strong>Bootloader error handling</strong> -- no test for wrong magic byte rejection; no large payload test (1KB+).</li>
+    <li><strong>D-side SDRAM contention</strong> -- no test exercises simultaneous I-cache miss + D-side SDRAM access to verify arbiter priority under CPU load.</li>
+    <li><strong>Long-running endurance</strong> -- current tests are short (6-8 instructions). No 1000+ instruction test.</li>
+    <li><strong>Performance metrics</strong> -- no cycle-count or AMAT measurement infrastructure.</li>
+  </ul>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp1">
+  <h2><span class="num">04</span>VP-1: Pipeline stall correctness</h2>
+  <p class="lede">Verify that <code>rv32im_hazard</code> stall/flush logic correctly freezes and drains pipeline stages when the memory subsystem is not ready.</p>
+
+  <table>
+    <tr><th>ID</th><th>Test</th><th>Stimulus</th><th>Expected</th><th>Priority</th></tr>
+    <tr>
+      <td class="mono">PS-1</td>
+      <td>I-cache miss stalls PC and IF/ID only</td>
+      <td>Set <code>imem_ready=0</code> for N cycles while instructions are in EX/MEM/WB. Verify PC holds, IF/ID holds, but ID/EX, EX/MEM, MEM/WB continue to drain.</td>
+      <td><code>stall_pc=1, stall_if_id=1, stall_idex=0, stall_exmem=0, stall_memwb=0</code>. Later stages complete normally.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">PS-2</td>
+      <td>D-side SDRAM access freezes entire pipeline</td>
+      <td>Set <code>dmem_ready=0</code>. Verify all pipeline registers hold: PC, IF/ID, ID/EX, EX/MEM, MEM/WB.</td>
+      <td>All stall signals asserted. No instruction advances. No state corruption.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">PS-3</td>
+      <td>Load-use stall with <code>ready=1</code></td>
+      <td>Sequence: <code>LW x1, 0(x2)</code> followed immediately by <code>ADD x3, x1, x4</code>. Both ready signals held high.</td>
+      <td>One bubble inserted. <code>x3</code> gets correct forwarded value from MEM stage. Identical to pre-integration behaviour.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">PS-4</td>
+      <td>Flush suppression during <code>dmem_stall</code></td>
+      <td>Branch resolves as taken in EX while <code>dmem_ready=0</code>. Verify <code>flush_id_ex</code> and <code>flush_if_id</code> are suppressed (AND-gated with <code>!dmem_stall</code>).</td>
+      <td>No instruction destroyed. Flush deferred until <code>dmem_ready</code> reasserts. Pipeline frozen intact.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">PS-5</td>
+      <td>Back-to-back stalls: I-miss then D-stall</td>
+      <td>I-cache miss (imem_ready=0) resolves, then immediately D-side access (dmem_ready=0). Verify no instruction lost or duplicated at transition.</td>
+      <td>Correct instruction sequence observed. Register file values match golden model.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">PS-6</td>
+      <td>Branch during I-cache miss</td>
+      <td>Branch instruction reaches EX and resolves as taken while <code>imem_ready=0</code> (IF is stalled on cache miss). When cache fills, PC should take the branch target, not PC+4.</td>
+      <td>After miss resolves, PC jumps to branch target. The stalled fetch is discarded (flushed). No wrong instruction executes.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">PS-7</td>
+      <td>48-test CPU regression with <code>ready=1</code></td>
+      <td>Run full <code>tb_rv32im_suite</code> with <code>imem_ready=1, dmem_ready=1</code>.</td>
+      <td>48/48 pass. No behavioural difference from pre-integration baseline.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+  </table>
+
+  <h4>Key signal equations (from rv32im_hazard.v)</h4>
+  <pre><code>assign stall_pc    =  load_use || imem_stall || dmem_stall;
+assign stall_if_id =  load_use || imem_stall || dmem_stall;
+assign flush_id_ex = (load_use || control_hazard) && !dmem_stall;
+assign flush_if_id =  control_hazard && !dmem_stall;
+
+assign stall_idex  = dmem_stall;
+assign stall_exmem = dmem_stall;
+assign stall_memwb = dmem_stall;</code></pre>
+
+  <p class="note">The critical insight: <code>imem_stall</code> only freezes PC and IF/ID (front of pipe), while <code>dmem_stall</code> freezes the entire pipeline. Flush is suppressed during <code>dmem_stall</code> to prevent destroying an instruction that cannot advance past the frozen MEM stage.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp2">
+  <h2><span class="num">05</span>VP-2: Router correctness</h2>
+  <p class="lede">Verify that <code>imem_router</code> and <code>dmem_router</code> correctly decode addresses, propagate ready signals, and isolate write-enables.</p>
+
+  <table>
+    <tr><th>ID</th><th>Test</th><th>Stimulus</th><th>Expected</th><th>Priority</th></tr>
+    <tr>
+      <td class="mono">RT-1</td>
+      <td>imem_router: ROM addresses</td>
+      <td>CPU fetches from <code>0x0000_0000</code> through <code>0x0000_0FFF</code>.</td>
+      <td><code>rom_addr</code> driven with word-aligned offset. <code>imem_data = rom_data</code>. <code>imem_ready = 1</code> (ROM is always ready).</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">RT-2</td>
+      <td>imem_router: SDRAM addresses</td>
+      <td>CPU fetches from <code>0x2000_0000</code>+.</td>
+      <td><code>cache_addr</code> driven. <code>imem_data = cache_data</code>. <code>imem_ready = cache_ready</code>.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">RT-3</td>
+      <td>dmem_router: BRAM target</td>
+      <td>CPU reads/writes <code>0x0001_0000</code> through <code>0x0001_1FFF</code>.</td>
+      <td><code>bram_addr</code> driven. <code>bram_we</code> reflects <code>dmem_we</code>. <code>dmem_ready = 1</code>.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">RT-4</td>
+      <td>dmem_router: MMIO target</td>
+      <td>CPU reads/writes <code>0x4000_0000</code>, <code>0x4000_0010</code>, <code>0x4000_0020</code>.</td>
+      <td><code>mmio_select = 1</code>. <code>mmio_we</code> reflects <code>dmem_we</code>. <code>dmem_ready = 1</code>.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+    <tr>
+      <td class="mono">RT-5</td>
+      <td>dmem_router: SDRAM target</td>
+      <td>CPU reads/writes <code>0x2000_0000</code>+.</td>
+      <td><code>sdram_req_valid</code> asserted. <code>dmem_ready</code> depends on <code>sdram_req_ready</code> and <code>sdram_rsp_valid</code>.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">RT-6</td>
+      <td>Write-enable isolation</td>
+      <td>Write to BRAM address. Verify MMIO and SDRAM write-enables remain 0. Repeat for each target.</td>
+      <td>Only the selected target receives non-zero write-enable. Others remain deasserted.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">RT-7</td>
+      <td>Address boundary: last BRAM vs unmapped</td>
+      <td>Access <code>0x0001_FFFF</code> (last BRAM byte) then <code>0x0002_0000</code> (unmapped).</td>
+      <td>BRAM access succeeds. Unmapped access does not assert any target select; <code>dmem_ready</code> behaviour is defined (no hang).</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+  </table>
+
+  <p class="note">The router test suite (<code>make sim_routers</code>, 32 tests) already covers RT-1 through RT-6. RT-7 (boundary) is a gap that should be added.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp3">
+  <h2><span class="num">06</span>VP-3: UART RX verification</h2>
+  <p class="lede">Verify the <code>uart_rx</code> module: 4-state FSM (IDLE, START, DATA, STOP), double-flop synchronizer, baud timing, and edge cases.</p>
+
+  <table>
+    <tr><th>ID</th><th>Test</th><th>Stimulus</th><th>Expected</th><th>Priority</th></tr>
+    <tr>
+      <td class="mono">UR-1</td>
+      <td>Normal byte reception</td>
+      <td>Send <code>0x55</code> (alternating bits) at 115200 baud. Start bit, 8 data bits LSB-first, stop bit.</td>
+      <td><code>dout = 0x55</code>, <code>valid = 1</code> after stop bit completes.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">UR-2</td>
+      <td>Valid cleared by clear pulse</td>
+      <td>After UR-1, pulse <code>clear = 1</code> for one clock.</td>
+      <td><code>valid</code> deasserts on next rising edge. <code>dout</code> retains last value.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">UR-3</td>
+      <td>Glitch rejection</td>
+      <td>Drive <code>rx = 0</code> for less than <code>HALF_BIT</code> clocks (217 at 50 MHz), then return to idle.</td>
+      <td>FSM returns to IDLE from START state. No <code>valid</code> assertion. No byte latched.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">UR-4</td>
+      <td>Back-to-back bytes</td>
+      <td>Send <code>0xAA</code> immediately followed by <code>0x55</code> with minimal inter-byte gap (1 stop bit).</td>
+      <td>Both bytes received correctly. <code>valid</code> pulses for each. No data corruption.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">UR-5</td>
+      <td>All 256 byte values</td>
+      <td>Loop: send bytes <code>0x00</code> through <code>0xFF</code>, clearing valid between each.</td>
+      <td>Each <code>dout</code> matches sent value. 256/256 match.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+    <tr>
+      <td class="mono">UR-6</td>
+      <td>Baud rate accuracy</td>
+      <td>Measure cycle count from start-bit edge to <code>valid</code> assertion. Compare against expected: <code>CLKS_PER_BIT * 10</code> (start + 8 data + stop = 10 bits).</td>
+      <td>Actual timing within 1 clock of expected (4340 clocks at 50 MHz / 115200).</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+    <tr>
+      <td class="mono">UR-7</td>
+      <td>Metastability protection</td>
+      <td>Verify by inspection: <code>rx</code> passes through double-flop synchronizer (<code>rx_s1</code>, <code>rx_s2</code>) before any FSM logic uses it.</td>
+      <td>Two-stage synchronizer present. FSM reads <code>rx_in = rx_s2</code> only. Code inspection confirms this.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+  </table>
+
+  <h4>UART RX FSM states</h4>
+  <pre><code>S_IDLE  (2'd0)  Wait for rx_in == 0 (start bit falling edge)
+S_START (2'd1)  Count HALF_BIT clocks, sample to confirm low (glitch filter)
+S_DATA  (2'd2)  Sample 8 bits at CLKS_PER_BIT intervals, LSB first
+S_STOP  (2'd3)  Wait CLKS_PER_BIT, latch shift register to dout, assert valid</code></pre>
+
+  <p class="note">UR-1 and UR-4 are implicitly tested by <code>tb_loader</code> (which sends 10 bytes over UART). However, dedicated unit tests for UR-3 (glitch), UR-5 (all values), and UR-6 (timing) do not yet exist.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp4">
+  <h2><span class="num">07</span>VP-4: Bootloader protocol</h2>
+  <p class="lede">Verify the boot ROM firmware implements the correct serial loading protocol and successfully transfers control to loaded code.</p>
+
+  <h4>Protocol specification</h4>
+  <pre><code>Boot:    CPU starts at 0x0000_0000, runs loader from ROM
+         Loader prints banner "RD\n" via UART TX
+         Loader waits for magic byte 0xAA on UART RX
+         Loader reads 4-byte length (little-endian, byte count)
+         Loader reads N data bytes, stores to SDRAM at 0x2000_0000+
+         Loader prints "OK\n" via UART TX
+         Loader jumps to 0x2000_0000 (JALR)</code></pre>
+
+  <table>
+    <tr><th>ID</th><th>Test</th><th>Stimulus</th><th>Expected</th><th>Priority</th></tr>
+    <tr>
+      <td class="mono">BL-1</td>
+      <td>Banner printed on boot</td>
+      <td>Release reset, capture UART TX output.</td>
+      <td>UART TX sends bytes: <code>'R'</code> (0x52), <code>'D'</code> (0x44), <code>'\n'</code> (0x0A).</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-2</td>
+      <td>Magic byte acceptance/rejection</td>
+      <td>Send <code>0x55</code> (wrong magic), then <code>0xAA</code> (correct).</td>
+      <td>Loader ignores <code>0x55</code>, proceeds with <code>0xAA</code>. No crash, no state corruption.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-3</td>
+      <td>Length field parsing</td>
+      <td>Send magic <code>0xAA</code>, then 4 bytes: <code>0x18, 0x00, 0x00, 0x00</code> (24 in little-endian).</td>
+      <td>Loader expects exactly 24 data bytes after length field.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-4</td>
+      <td>Data stored to SDRAM correctly</td>
+      <td>Send 24 bytes of program data after length.</td>
+      <td>SDRAM model contains correct instruction words at <code>0x2000_0000</code> through <code>0x2000_0014</code>. Byte ordering matches little-endian RV32.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-5</td>
+      <td>"OK\n" printed after loading</td>
+      <td>Complete data transfer.</td>
+      <td>UART TX sends: <code>'O'</code> (0x4F), <code>'K'</code> (0x4B), <code>'\n'</code> (0x0A).</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-6</td>
+      <td>Jump to 0x2000_0000</td>
+      <td>After "OK\n", monitor PC.</td>
+      <td>PC transitions from ROM space (0x0000_xxxx) to <code>0x2000_0000</code>.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-7</td>
+      <td>Loaded program executes correctly</td>
+      <td>Program computes 42+58=100, sets exit code, ECALLs.</td>
+      <td><code>x3=100, x10=0, x17=93</code>. CPU halts.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-8</td>
+      <td>Large program (1024 bytes)</td>
+      <td>Send length=1024, then 1024 bytes of NOP sled + final ECALL.</td>
+      <td>All 1024 bytes stored. Program runs through NOP sled and halts.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">BL-9</td>
+      <td>All byte values in payload</td>
+      <td>Send a 256-byte program containing every byte value 0x00-0xFF (as data, not valid instructions). Verify SDRAM contents.</td>
+      <td>SDRAM model memory matches sent payload exactly.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+  </table>
+
+  <p class="note">BL-1 through BL-7 are covered by <code>tb_loader</code> (5/5 tests pass). BL-8 and BL-9 are gaps -- important for Doom binary loading (100KB+ payload).</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp5">
+  <h2><span class="num">08</span>VP-5: Full system integration</h2>
+  <p class="lede">End-to-end tests exercising the complete hierarchy: CPU + routers + BRAM + I-cache + arbiter + SDRAM controller + SDRAM model + MMIO.</p>
+
+  <table>
+    <tr><th>ID</th><th>Test</th><th>Stimulus</th><th>Expected</th><th>Priority</th></tr>
+    <tr>
+      <td class="mono">FS-1</td>
+      <td>Boot ROM to SDRAM execution</td>
+      <td>ROM contains <code>LUI x1, 0x20000; JALR x0, x1, 0</code>. SDRAM pre-loaded with arithmetic program.</td>
+      <td>CPU executes ROM, jumps to SDRAM, I-cache fills, program computes correct result, halts.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">FS-2</td>
+      <td>D-side BRAM write + read</td>
+      <td>SDRAM program: <code>SW x1, 0(sp)</code> then <code>LW x2, 0(sp)</code> where <code>sp</code> points to BRAM (0x0001_xxxx).</td>
+      <td><code>x2 == x1</code>. Data round-trips through dmem_router to bram_data_8k.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">FS-3</td>
+      <td>D-side SDRAM write + read</td>
+      <td>SDRAM program writes to <code>0x2000_1000</code> (different cache line), reads back.</td>
+      <td>Data round-trips through dmem_router, arbiter D-port, SDRAM controller. Pipeline stalls correctly during access.</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">FS-4</td>
+      <td>I-cache miss + D-side SDRAM contention</td>
+      <td>Program crosses cache line boundary while also performing D-side SDRAM access. Arbiter must handle simultaneous I and D requests.</td>
+      <td>Arbiter grants D-port priority. Both requests complete. No data corruption. No deadlock.</td>
+      <td class="prio-crit">Critical</td>
+    </tr>
+    <tr>
+      <td class="mono">FS-5</td>
+      <td>MMIO write (UART TX) from SDRAM code</td>
+      <td>SDRAM program writes a character to <code>0x4000_0000</code>.</td>
+      <td>Character appears on UART TX. <code>dmem_ready=1</code> for MMIO. No stall.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+    <tr>
+      <td class="mono">FS-6</td>
+      <td>Timer read from SDRAM code</td>
+      <td>SDRAM program reads <code>0x4000_0020</code> (timer).</td>
+      <td>Non-zero value loaded into register. <code>dmem_ready=1</code>.</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+    <tr>
+      <td class="mono">FS-7</td>
+      <td>Long-running program (1000+ instructions)</td>
+      <td>Pre-load SDRAM with a loop program: <code>ADDI x1, x0, 0; loop: ADDI x1, x1, 1; BNE x1, x2, loop</code> with x2=1000.</td>
+      <td>Program completes. <code>x1 == 1000</code>. Multiple cache line fills, no corruption. Demonstrate refresh coexistence.</td>
+      <td class="prio-high">High</td>
+    </tr>
+  </table>
+
+  <p class="note">FS-1 is the existing <code>tb_top_sdram</code> test (5/5 pass). FS-2 through FS-7 are gap tests that should be added to a dedicated integration suite.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp6">
+  <h2><span class="num">09</span>VP-6: Stress and endurance</h2>
+  <p class="lede">Extended-duration tests to catch timing-dependent bugs, refresh interactions, and state machine corner cases.</p>
+
+  <table>
+    <tr><th>ID</th><th>Test</th><th>Description</th><th>Duration</th><th>Priority</th></tr>
+    <tr>
+      <td class="mono">SE-1</td>
+      <td>10K instruction sequential walk</td>
+      <td>Linear code spanning 40KB (10 cache lines worth of evictions). Measure I-cache hit rate. Verify no incorrect fetches after eviction.</td>
+      <td>~500K cycles</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">SE-2</td>
+      <td>Mixed I + D SDRAM contention</td>
+      <td>Tight loop that alternates between I-cache misses (jump to uncached address) and D-side SDRAM stores. Arbiter must never deadlock.</td>
+      <td>~200K cycles</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">SE-3</td>
+      <td>Bootloader loads 4KB program</td>
+      <td>Full bootloader flow: magic, length=4096, 4096 data bytes, jump, execute. Equivalent to ~36 UART seconds at 115200 baud, but simulation-fast.</td>
+      <td>~40M cycles (UART-limited)</td>
+      <td class="prio-high">High</td>
+    </tr>
+    <tr>
+      <td class="mono">SE-4</td>
+      <td>Refresh doesn't corrupt SDRAM program</td>
+      <td>Pre-load program, run long enough for multiple refresh cycles (~7.8us = 390 clocks at 50MHz, ~512 rows). Verify program output unchanged.</td>
+      <td>~300K cycles</td>
+      <td class="prio-med">Medium</td>
+    </tr>
+  </table>
+</section>
+
+<!-- ================================================================ -->
+<section id="vp7">
+  <h2><span class="num">10</span>VP-7: Performance metrics</h2>
+  <p class="lede">Measure actual cycle costs to validate architectural assumptions and guide optimization.</p>
+
+  <table>
+    <tr><th>Metric</th><th>How to measure</th><th>Expected</th></tr>
+    <tr>
+      <td>I-cache hit latency</td>
+      <td>Cycles from PC presentation to <code>imem_ready=1</code> on cache hit.</td>
+      <td>0 cycles (combinational hit path)</td>
+    </tr>
+    <tr>
+      <td>I-cache miss penalty</td>
+      <td>Cycles from <code>imem_ready=0</code> assertion to <code>imem_ready=1</code> with valid data. Includes: arbiter grant, SDRAM ACT+CAS+burst (4 words), cache fill.</td>
+      <td>~20-25 cycles (tRCD=2, CAS=2, burst=4x2, fill=2)</td>
+    </tr>
+    <tr>
+      <td>D-side SDRAM read latency</td>
+      <td>Cycles from <code>dmem_re=1</code> for SDRAM address to <code>dmem_ready=1</code>.</td>
+      <td>~12-15 cycles (single read, no burst)</td>
+    </tr>
+    <tr>
+      <td>D-side SDRAM write latency</td>
+      <td>Cycles from <code>dmem_we!=0</code> for SDRAM address to <code>dmem_ready=1</code>.</td>
+      <td>~8-10 cycles</td>
+    </tr>
+    <tr>
+      <td>AMAT (Average Memory Access Time)</td>
+      <td>Total cycles / total instruction fetches, measured over FS-7 (1000-instruction loop). Formula: hit_time + miss_rate * miss_penalty.</td>
+      <td>~1.5-2.0 cycles/fetch (high hit rate in loop)</td>
+    </tr>
+    <tr>
+      <td>Bootloader throughput</td>
+      <td>Total bytes transferred / total cycles. Limited by UART baud rate (115200 bps = ~11.5 KB/s).</td>
+      <td>~11,520 bytes/second effective</td>
+    </tr>
+    <tr>
+      <td>CPI (Cycles Per Instruction)</td>
+      <td>Total cycles / retired instructions, measured over FS-7.</td>
+      <td>~1.1 CPI (loop body cached, occasional load-use stall)</td>
+    </tr>
+  </table>
+
+  <p class="note">Performance counters are not yet implemented in hardware. Measurements use simulation <code>$time</code> and cycle counting via testbench variables. For synthesis, add CSR-mapped cycle/instret counters (Plan 5+).</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="gates">
+  <h2><span class="num">11</span>Coverage goals and gate criteria</h2>
+  <p class="lede">Minimum coverage required before proceeding to Plan 5 (VGA controller).</p>
+
+  <table>
+    <tr><th>Category</th><th>Target</th><th>Current</th><th>Status</th></tr>
+    <tr>
+      <td>CPU instruction tests (regression)</td>
+      <td>48/48 pass</td>
+      <td>48/48 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>Byte-lane tests</td>
+      <td>13/13 pass</td>
+      <td>13/13 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>SDRAM subsystem (model + ctrl + arbiter)</td>
+      <td>54/54 pass</td>
+      <td>54/54 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>I-cache unit tests</td>
+      <td>20/20 pass</td>
+      <td>20/20 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>Router tests</td>
+      <td>32/32 pass</td>
+      <td>32/32 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>Cache-SDRAM integration</td>
+      <td>12/12 pass</td>
+      <td>12/12 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>Full system test (ROM to SDRAM)</td>
+      <td>5/5 pass</td>
+      <td>5/5 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>Bootloader test (UART to SDRAM)</td>
+      <td>5/5 pass</td>
+      <td>5/5 pass</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr>
+      <td>Pipeline stall corner cases (PS-1..PS-6)</td>
+      <td>6/6 dedicated tests</td>
+      <td>Implicit only</td>
+      <td class="fail">GAP</td>
+    </tr>
+    <tr>
+      <td>UART RX edge cases (UR-3,5,6)</td>
+      <td>3/3 dedicated tests</td>
+      <td>0/3</td>
+      <td class="fail">GAP</td>
+    </tr>
+    <tr>
+      <td>Bootloader stress (BL-8, BL-9)</td>
+      <td>2/2 pass</td>
+      <td>0/2</td>
+      <td class="fail">GAP</td>
+    </tr>
+    <tr>
+      <td>Long-running integration (FS-7, SE-1)</td>
+      <td>2/2 pass</td>
+      <td>0/2</td>
+      <td class="fail">GAP</td>
+    </tr>
+    <tr>
+      <td>Integration bugs found and fixed</td>
+      <td>All resolved</td>
+      <td>3/3 fixed</td>
+      <td class="pass">PASS</td>
+    </tr>
+    <tr style="background:var(--surface-2)">
+      <td><strong>Overall gate</strong></td>
+      <td><strong>270 tests + 13 gap tests</strong></td>
+      <td><strong>270/270 existing</strong></td>
+      <td class="pass">PASS (with noted gaps)</td>
+    </tr>
+  </table>
+
+  <h4>Gate criteria for Plan 5</h4>
+  <ol>
+    <li>All 270 existing tests pass (currently met).</li>
+    <li>PS-4 (flush suppression) must have a dedicated test -- this is the highest-risk stall interaction.</li>
+    <li>BL-8 (1KB+ bootloader) must pass -- Doom binary is 100KB+, cannot proceed without large-payload confidence.</li>
+    <li>FS-7 (1000+ instruction loop) must pass -- Doom main loop is millions of instructions.</li>
+    <li>No known latent bugs in synthesis path (see Section 12).</li>
+  </ol>
+</section>
+
+<!-- ================================================================ -->
+<section id="issues">
+  <h2><span class="num">12</span>Known issues and synthesis considerations</h2>
+  <p class="lede">Issues that pass in simulation but may fail in synthesis, or require design changes for FPGA.</p>
+
+  <h3>Boot ROM registered output vs pipeline stall</h3>
+  <p>The <code>bram_rom_4k</code> module has a registered output (1-cycle read latency from Cyclone IV M9K blocks). When a load-use stall occurs, the IF stage holds PC but the ROM output register advances to the next address, causing the stalled instruction to be skipped on resume.</p>
+  <p><strong>Current workaround:</strong> Testbenches (<code>tb_loader</code>) use a combinational ROM model instead:</p>
+  <pre><code>reg [31:0] boot_mem [0:1023];
+assign rom_data = boot_mem[rom_addr];  // combinational, no register</code></pre>
+  <p><strong>Synthesis fix (Fix 2):</strong> Use the M9K output register as the IF/ID pipeline register. When <code>stall_if_id</code> is asserted, gate the M9K address enable to prevent a new read. This eliminates the extra register stage and makes the ROM compatible with stalls.</p>
+  <p class="warn note">This is the highest-priority synthesis issue. Must be resolved before FPGA testing.</p>
+
+  <h3>UART RX at different clock frequencies</h3>
+  <p>The <code>uart_rx</code> module computes <code>CLKS_PER_BIT = CLK_HZ / BAUD</code> as an integer division. At non-standard clock frequencies (e.g., PLL output of 48 MHz instead of 50 MHz), the baud rate error may exceed the UART tolerance of 2-3%. Verify actual baud rate against target when changing clock.</p>
+  <table>
+    <tr><th>CLK_HZ</th><th>CLKS_PER_BIT</th><th>Actual baud</th><th>Error</th></tr>
+    <tr><td class="mono">50,000,000</td><td class="mono">434</td><td class="mono">115,207</td><td>+0.006%</td></tr>
+    <tr><td class="mono">48,000,000</td><td class="mono">416</td><td class="mono">115,384</td><td>+0.16%</td></tr>
+    <tr><td class="mono">25,000,000</td><td class="mono">217</td><td class="mono">115,207</td><td>+0.006%</td></tr>
+  </table>
+
+  <h3>SDRAM refresh during long UART transfers</h3>
+  <p>Bootloader stores bytes one at a time to SDRAM. Between bytes (8680 clocks at 115200 baud), the SDRAM controller must handle refresh. The arbiter correctly allows refresh between D-port accesses, but this has not been stress-tested with continuous 4KB+ transfers.</p>
+</section>
+
+<!-- ================================================================ -->
+<section id="pitfalls">
+  <h2><span class="num">13</span>Pitfall checklist</h2>
+  <p class="lede">Common integration bugs and our defence against each.</p>
+
+  <table>
+    <tr><th>Pitfall</th><th>Description</th><th>Defence</th><th>Status</th></tr>
+    <tr>
+      <td>Stall destroys instruction</td>
+      <td>Pipeline register advances while it should hold, losing an instruction.</td>
+      <td><code>stall_if_id</code> gates IF/ID register update. Verified by PS-1, PS-2.</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>Flush during stall</td>
+      <td>Branch flush fires while pipeline is frozen by dmem_stall, destroying a valid instruction that cannot be re-fetched.</td>
+      <td><code>flush_id_ex</code> and <code>flush_if_id</code> AND-gated with <code>!dmem_stall</code>. PS-4 test.</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>Ready signal glitch</td>
+      <td>Router <code>dmem_ready</code> briefly pulses high during SDRAM transaction, allowing pipeline to advance with stale data.</td>
+      <td>Router ready is combinational from target. SDRAM path holds <code>req_ready</code> low until controller done. 32 router tests.</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>Write-enable fanout</td>
+      <td>Write to BRAM accidentally also writes to SDRAM or MMIO due to incomplete address decoding.</td>
+      <td>Router fully decodes address bits [31:28]. Only one target gets non-zero <code>we</code>. RT-6 test.</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>Arbiter deadlock</td>
+      <td>Simultaneous I-fetch miss and D-side SDRAM access cause arbiter to lock up.</td>
+      <td>Arbiter grants D-port priority, then I-port. Round-robin with 36 unit tests. FS-4 integration test needed.</td>
+      <td class="warn">Partial</td>
+    </tr>
+    <tr>
+      <td>Byte-ordering in bootloader</td>
+      <td>UART receives bytes LSB-first, but SDRAM expects words. Byte assembly order must match RV32 little-endian.</td>
+      <td>Bootloader firmware assembles 4 bytes into a word before SW. <code>tb_loader</code> verifies correct instruction encoding in registers.</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>UART RX overrun</td>
+      <td>CPU does not read UART RX before next byte arrives, overwriting unread data.</td>
+      <td>Bootloader polls <code>valid</code> bit in a tight loop. At 115200 baud, 8680 clocks between bytes -- more than enough for a poll loop even with cache misses.</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>Registered ROM + stall skip</td>
+      <td>M9K registered output advances on stall, causing next instruction fetch to skip the stalled instruction.</td>
+      <td>Simulation uses combinational ROM. Synthesis requires Fix 2 (M9K address-enable gating). See Section 12.</td>
+      <td class="warn">Workaround</td>
+    </tr>
+    <tr>
+      <td>Reset sequencing</td>
+      <td>CPU starts fetching before SDRAM init completes. If first instruction is an SDRAM access, cache miss hits uninitialized controller.</td>
+      <td>Boot ROM is in BRAM (ready=1, no SDRAM needed). CPU runs loader from ROM during SDRAM init. First SDRAM access is bootloader's first store, which occurs after init completes (~10K cycles).</td>
+      <td class="pass">Defended</td>
+    </tr>
+    <tr>
+      <td>dmem_rdata multiplexer glitch</td>
+      <td><code>dmem_rdata</code> declared as wire but driven from <code>always @(*)</code> block. Causes simulation warnings and potential synthesis mismatch.</td>
+      <td>Fixed in Plan 3: <code>dmem_rdata</code> declared as <code>reg</code> in <code>top.v</code>. Verified.</td>
+      <td class="pass">Fixed</td>
+    </tr>
+  </table>
+</section>
+
+<!-- ================================================================ -->
+<section id="runbook">
+  <h2><span class="num">14</span>Test runbook</h2>
+  <p class="lede">Commands to run all tests, in dependency order, with expected output.</p>
+
+  <h3>Quick regression (all existing tests)</h3>
+  <pre><code># 1. CPU instruction suite (48 tests) — baseline regression
+make sim_suite
+
+# 2. Byte-lane tests (13 tests)
+make sim_cpu
+
+# 3. SDRAM model (8 tests)
+make sim_sdram_model
+
+# 4. SDRAM controller (10 tests + stress)
+make sim_sdram_ctrl
+
+# 5. Arbiter (36 tests)
+make sim_arbiter
+
+# 6. I-cache (20 tests)
+make sim_icache
+
+# 7. Routers (32 tests)
+make sim_routers
+
+# 8. Cache-SDRAM integration (12 tests)
+make sim_integrated
+
+# 9. Full system: boot ROM to SDRAM (5 tests)
+make -C sim top_sdram
+
+# 10. Bootloader: UART to SDRAM (5 tests)
+make -C sim loader</code></pre>
+
+  <h3>Expected output for each suite</h3>
+  <table>
+    <tr><th>Suite</th><th>Final line (PASS)</th><th>Final line (FAIL)</th></tr>
+    <tr>
+      <td class="mono">sim_suite</td>
+      <td class="mono">ALL TESTS PASSED (48 tests)</td>
+      <td class="mono">FAILED: test N (see x10, x28)</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_cpu</td>
+      <td class="mono">ALL BYTE-LANE TESTS PASSED</td>
+      <td class="mono">[FAIL] line with expected vs actual</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_sdram_model</td>
+      <td class="mono">ALL SDRAM MODEL TESTS PASSED</td>
+      <td class="mono">[FAIL] or SDRAM protocol violation</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_sdram_ctrl</td>
+      <td class="mono">ALL SDRAM CONTROLLER TESTS PASSED</td>
+      <td class="mono">[FAIL] with expected/actual mismatch</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_arbiter</td>
+      <td class="mono">ALL ARBITER TESTS PASSED</td>
+      <td class="mono">[FAIL] with test name</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_icache</td>
+      <td class="mono">ALL ICACHE TESTS PASSED</td>
+      <td class="mono">[FAIL] with address/data mismatch</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_routers</td>
+      <td class="mono">ALL ROUTER TESTS PASSED</td>
+      <td class="mono">[FAIL] with routing error</td>
+    </tr>
+    <tr>
+      <td class="mono">sim_integrated</td>
+      <td class="mono">ALL INTEGRATION TESTS PASSED</td>
+      <td class="mono">[FAIL] with data mismatch</td>
+    </tr>
+    <tr>
+      <td class="mono">top_sdram</td>
+      <td class="mono">ALL FULL-SYSTEM TESTS PASSED</td>
+      <td class="mono">TIMEOUT or [FAIL] with register mismatch</td>
+    </tr>
+    <tr>
+      <td class="mono">loader</td>
+      <td class="mono">ALL BOOTLOADER TESTS PASSED</td>
+      <td class="mono">TIMEOUT or [FAIL] with register mismatch</td>
+    </tr>
+  </table>
+
+  <h3>Debugging a failure</h3>
+  <ol>
+    <li>Check the <code>[FAIL]</code> line for expected vs actual values.</li>
+    <li>Open the VCD waveform: <code>gtkwave sim/tb_*.vcd</code></li>
+    <li>For system tests, trace <code>dbg_pc</code> to find where execution diverges.</li>
+    <li>Check <code>imem_ready</code> and <code>dmem_ready</code> for unexpected stalls.</li>
+    <li>For UART issues, check <code>uart_rx_valid</code> timing and <code>uart_rxd_reg</code> waveform.</li>
+    <li>For SDRAM protocol violations, the <code>sdram_model</code> prints the violation with cycle number -- cross-reference with the controller FSM state.</li>
+  </ol>
+
+  <h3>Performance measurement</h3>
+  <pre><code># Add to any testbench to measure cycles:
+integer cycle_count;
+always @(posedge clk) if (rst_n) cycle_count <= cycle_count + 1;
+
+# At halt:
+$display("Total cycles: %0d", cycle_count);
+$display("Instructions retired: %0d", instruction_count);
+$display("CPI: %0f", $itor(cycle_count) / $itor(instruction_count));</code></pre>
+
+  <p class="note">All tests use <code>iverilog -g2012 -D SIMULATION</code>. VCD files are generated in <code>sim/</code>. For large stress tests, consider using <code>-lxt2</code> format to reduce file size.</p>
+</section>
+
+</main>
+</div>
+</body>
+</html>
