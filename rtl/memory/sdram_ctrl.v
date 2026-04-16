@@ -216,6 +216,14 @@ module sdram_ctrl (
                 sdram_dqm = {!latched_be[3], !latched_be[2]};
             end
 
+            // ----- Write recovery: signal completion to arbiter -----
+            S_WRITE_REC: begin
+                if (timer == 0) begin
+                    rsp_valid = 1'b1;
+                    rsp_last  = 1'b1;
+                end
+            end
+
             // ----- Precharge -----
             S_PRE: begin
                 issue_cmd(CMD_PRECHARGE, latched_bank, 13'h0);
@@ -324,7 +332,7 @@ module sdram_ctrl (
                         latched_burst <= req_burst;
                         latched_bank  <= req_addr[22:21];
                         latched_row   <= req_addr[20:9];
-                        latched_col   <= req_addr[8:1];
+                        latched_col   <= {req_addr[8:2], 1'b0}; // word-aligned column
                         latched_wdata <= req_wdata;
                         latched_be    <= req_be;
                         burst_cnt     <= 0;

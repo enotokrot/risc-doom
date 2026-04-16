@@ -52,7 +52,7 @@ module dmem_router (
     // SDRAM
     assign sdram_req_valid = sdram_access;
     assign sdram_req_we    = |dmem_we;
-    assign sdram_req_addr  = dmem_addr[24:2];
+    assign sdram_req_addr  = dmem_addr[22:0];
     assign sdram_req_wdata = dmem_wdata;
     assign sdram_req_be    = dmem_we;
 

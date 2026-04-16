@@ -122,6 +122,7 @@
 `define ADDR_SDRAM_BASE 32'h2000_0000
 `define ADDR_SDRAM_END  32'h207F_FFFF   // 8 MB SDRAM  (Doom heap)
 `define ADDR_UART       32'h4000_0000   // UART TX / STATUS
+`define ADDR_UART_RX    32'h4000_0004   // UART RX (read: {valid, data})
 `define ADDR_GPIO       32'h4000_0010
 `define ADDR_TIMER      32'h4000_0020
 `define ADDR_VGA_FB     32'h5000_0000   // VGA frame-buffer in SDRAM

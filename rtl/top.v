@@ -29,6 +29,7 @@ module top (
     input  wire        rst_btn_n,       // active-low reset button
 
     // ---- UART ------------------------------------------------------------
+    input  wire        uart_rxd,         // serial receive line (active-low idle-high)
     output wire        uart_tx,
 
     // ---- LEDs (active-low on most EP4CE6 boards) -------------------------
@@ -335,7 +336,7 @@ module top (
     //  Sub-decode by dmem_addr happens here in top.v.
     // =========================================================================
 
-    // ---- UART -----------------------------------------------------------
+    // ---- UART TX --------------------------------------------------------
     wire uart_ready;
     wire uart_write = (|mmio_we) && (dmem_addr == `ADDR_UART);
 
@@ -349,6 +350,25 @@ module top (
         .valid (uart_write),
         .ready (uart_ready),
         .tx    (uart_tx)
+    );
+
+    // ---- UART RX --------------------------------------------------------
+    wire [7:0] uart_rx_data;
+    wire       uart_rx_valid;
+    wire       uart_rx_clear;
+
+    assign uart_rx_clear = dmem_re && (dmem_addr == `ADDR_UART_RX);
+
+    uart_rx #(
+        .CLK_HZ (50_000_000),
+        .BAUD   (115_200)
+    ) u_uart_rx (
+        .clk   (clk_cpu),
+        .rst_n (rst_n),
+        .rx    (uart_rxd),
+        .dout  (uart_rx_data),
+        .valid (uart_rx_valid),
+        .clear (uart_rx_clear)
     );
 
     // ---- GPIO (LEDs) ---------------------------------------------------
@@ -371,6 +391,8 @@ module top (
     always @(*) begin
         if (dmem_addr == `ADDR_UART)
             mmio_rdata = {31'd0, uart_ready};
+        else if (dmem_addr == `ADDR_UART_RX)
+            mmio_rdata = {23'd0, uart_rx_valid, uart_rx_data};
         else if (dmem_addr == `ADDR_GPIO)
             mmio_rdata = {28'd0, gpio_out};
         else if (dmem_addr == `ADDR_TIMER)
