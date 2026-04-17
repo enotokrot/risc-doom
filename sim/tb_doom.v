@@ -365,9 +365,9 @@ module tb_doom;
                      cycle_count, dbg_pc, imem_ready, dmem_ready, dmem_addr, dmem_we, dmem_re);
     end
 
-    // Timeout: 10ms (reduced for faster debug)
+    // Timeout: 500ms (320 pixels × ~50 cycles each + I-cache fills + SDRAM contention)
     initial begin
-        #10_000_000;
+        #500_000_000;
         $display("TIMEOUT at PC=0x%08h", dbg_pc);
         $display("  cycle_count=%0d imem_ready=%b dmem_ready=%b", cycle_count, imem_ready, dmem_ready);
         $display("  cache state=%0d ctrl state=%0d", u_icache.state, u_ctrl.state);

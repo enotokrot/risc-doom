@@ -230,13 +230,16 @@ module tb_routers;
         check("DR-5: sdram_req_valid=1", dr_sdram_req_valid == 1);
         check("DR-5: sdram_req_we=0 (read)", dr_sdram_req_we == 0);
         check("DR-5: dmem_ready=0 before rsp", dr_dmem_ready == 0);
-        // Now simulate SDRAM response
+        // FSM needs a clock edge to enter DS_PENDING, then rsp completes it
+        @(posedge clk);
         dr_sdram_rsp_valid = 1;
         dr_sdram_rsp_data  = 32'hBEEF_CAFE;
-        #1;
+        @(posedge clk); #1;
         check("DR-5: dmem_ready=1 after rsp_valid", dr_dmem_ready == 1);
         check("DR-5: dmem_rdata from sdram", dr_dmem_rdata == 32'hBEEF_CAFE);
         dr_sdram_rsp_valid = 0;
+        // Clear the access to reset FSM to IDLE
+        dr_dmem_re = 0; @(posedge clk); @(posedge clk);
 
         // DR-6: SDRAM write (0x2000_2000, we=F) → sdram_req_valid=1, req_we=1
         $display("\n--- DR-6: SDRAM write ---");
@@ -249,11 +252,13 @@ module tb_routers;
         check("DR-6: sdram_req_valid=1", dr_sdram_req_valid == 1);
         check("DR-6: sdram_req_we=1 (write)", dr_sdram_req_we == 1);
         check("DR-6: dmem_ready=0 before req_ready", dr_dmem_ready == 0);
-        // Simulate controller accepting write
+        // FSM needs clock edge, then req_ready completes it
+        @(posedge clk);
         dr_sdram_req_ready = 1;
-        #1;
+        @(posedge clk); #1;
         check("DR-6: dmem_ready=1 after req_ready", dr_dmem_ready == 1);
         dr_sdram_req_ready = 0;
+        dr_dmem_we = 0; @(posedge clk); @(posedge clk);
 
         // DR-7: No access (re=0, we=0) → dmem_ready=1 regardless
         $display("\n--- DR-7: No access ---");

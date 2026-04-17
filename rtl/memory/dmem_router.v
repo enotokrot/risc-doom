@@ -53,56 +53,57 @@ module dmem_router (
     assign mmio_we     = is_mmio ? dmem_we : 4'b0;
 
     // =========================================================================
-    //  SDRAM request tracking
+    //  SDRAM request deduplication
     //
-    //  Problem: during a D-side stall, the EX/MEM register is frozen, so
-    //  dmem_re stays high for multiple cycles. Without tracking, we'd issue
-    //  the same SDRAM request every cycle, causing infinite re-stalls.
+    //  During a D-stall, the EX/MEM register is frozen: dmem_re stays high
+    //  and dmem_addr stays the same. When the stall releases, there's a brief
+    //  combinational window where the OLD dmem_re=1 overlaps with the NEW
+    //  dmem_addr (from the next instruction's ALU result). We must not issue
+    //  a spurious request during that window.
     //
-    //  Solution: track whether the current SDRAM transaction has been served.
-    //  Once served, hold dmem_ready=1 and don't re-issue until the pipeline
-    //  advances (dmem_addr or dmem_re changes = new transaction).
+    //  Approach: use a 2-state FSM.
+    //    IDLE:     accept new SDRAM requests
+    //    PENDING:  waiting for response; suppress new requests
+    //              → when response arrives, capture data, go to DONE
+    //    DONE:     hold dmem_ready=1; go to IDLE when dmem_re/we drops
+    //              (pipeline advanced past this instruction)
     // =========================================================================
+    localparam DS_IDLE    = 2'd0;
+    localparam DS_PENDING = 2'd1;
+    localparam DS_DONE    = 2'd2;
 
-    // Latch the address+type of the last served transaction
-    reg        req_served;     // 1 = current request was already served
-    reg [31:0] served_addr;    // address that was served
-    reg        served_we;      // was it a write?
-    reg [31:0] served_rdata;   // read data captured from the served response
-
-    // Detect new transaction: address or we/re changed since last served
-    wire new_request = sdram_access && !req_served;
+    reg [1:0]  ds_state;
+    reg [31:0] ds_rdata;    // captured read data
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            req_served  <= 1'b0;
-            served_addr <= 32'd0;
-            served_we   <= 1'b0;
-            served_rdata <= 32'd0;
+            ds_state <= DS_IDLE;
+            ds_rdata <= 32'd0;
         end else begin
-            if (sdram_access && !req_served) begin
-                // Waiting for response
-                if (sdram_req_we ? sdram_req_ready : sdram_rsp_valid) begin
-                    // Transaction completed — mark as served
-                    req_served   <= 1'b1;
-                    served_addr  <= dmem_addr;
-                    served_we    <= |dmem_we;
-                    if (!sdram_req_we)
-                        served_rdata <= sdram_rsp_data;
+            case (ds_state)
+                DS_IDLE: begin
+                    if (sdram_access)
+                        ds_state <= DS_PENDING;
                 end
-            end
-
-            // Clear served flag when the pipeline advances
-            // (address changes, or re/we deasserts = different instruction in MEM)
-            if (req_served) begin
-                if (dmem_addr != served_addr || (!dmem_re && !(|dmem_we)))
-                    req_served <= 1'b0;
-            end
+                DS_PENDING: begin
+                    if (sdram_req_we ? sdram_req_ready : sdram_rsp_valid) begin
+                        ds_state <= DS_DONE;
+                        if (!sdram_req_we)
+                            ds_rdata <= sdram_rsp_data;
+                    end
+                end
+                DS_DONE: begin
+                    // Stay DONE until pipeline advances (re/we drop)
+                    if (!dmem_re && !(|dmem_we))
+                        ds_state <= DS_IDLE;
+                end
+                default: ds_state <= DS_IDLE;
+            endcase
         end
     end
 
-    // SDRAM request: only issue if not already served
-    assign sdram_req_valid = new_request;
+    // SDRAM request: asserted in IDLE (new request) and PENDING (waiting for accept)
+    assign sdram_req_valid = ((ds_state == DS_IDLE) || (ds_state == DS_PENDING)) && sdram_access;
     assign sdram_req_we    = |dmem_we;
     assign sdram_req_addr  = dmem_addr[22:0];
     assign sdram_req_wdata = dmem_wdata;
@@ -111,13 +112,14 @@ module dmem_router (
     // Read data mux
     assign dmem_rdata = is_bram  ? bram_rdata  :
                         is_mmio  ? mmio_rdata  :
-                        is_sdram ? (req_served ? served_rdata : sdram_rsp_data) :
+                        is_sdram ? ((ds_state == DS_DONE) ? ds_rdata : sdram_rsp_data) :
                                    32'h0;
 
     // Ready signal
-    wire sdram_ready = req_served ? 1'b1 :
-                       (sdram_access ? (sdram_req_we ? sdram_req_ready : sdram_rsp_valid) :
-                                       1'b1);
+    wire sdram_done = (ds_state == DS_DONE);
+    wire sdram_completing = (ds_state == DS_PENDING) &&
+                            (sdram_req_we ? sdram_req_ready : sdram_rsp_valid);
+    wire sdram_ready = sdram_done || sdram_completing || !sdram_access;
 
     assign dmem_ready = is_sdram ? sdram_ready : 1'b1;
 

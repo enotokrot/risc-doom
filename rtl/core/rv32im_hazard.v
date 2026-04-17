@@ -128,13 +128,19 @@ module rv32im_hazard (
     // =========================================================================
     //  Output assignments
     // =========================================================================
-    assign stall_pc    =  load_use || imem_stall || dmem_stall;
-    assign stall_if_id =  load_use || imem_stall || dmem_stall;
-    assign flush_id_ex = (load_use || control_hazard) && !dmem_stall;
-    assign flush_if_id =  control_hazard && !dmem_stall;
+    // When imem_stall OR dmem_stall, freeze the ENTIRE pipeline.
+    // Rationale: if only IF freezes during imem_stall, later stages drain
+    // and branches resolve while IF can't redirect — the branch target is lost.
+    // Freezing everything is slightly less efficient (can't drain) but correct.
+    wire any_mem_stall = imem_stall || dmem_stall;
 
-    assign stall_idex  = dmem_stall;
-    assign stall_exmem = dmem_stall;
-    assign stall_memwb = dmem_stall;
+    assign stall_pc    =  load_use || any_mem_stall;
+    assign stall_if_id =  load_use || any_mem_stall;
+    assign flush_id_ex = (load_use || control_hazard) && !any_mem_stall;
+    assign flush_if_id =  control_hazard && !any_mem_stall;
+
+    assign stall_idex  = any_mem_stall;
+    assign stall_exmem = any_mem_stall;
+    assign stall_memwb = any_mem_stall;
 
 endmodule
