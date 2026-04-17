@@ -79,7 +79,8 @@ module tb_doom_mini;
         .sdram_req_ready(ic_req_ready),
         .sdram_rsp_data(ic_rsp_data), .sdram_rsp_valid(ic_rsp_valid), .sdram_rsp_last(ic_rsp_last));
 
-    dmem_router u_dmem (.dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata), .dmem_we(dmem_we),
+    dmem_router u_dmem (.clk(clk), .rst_n(rst_n),
+        .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata), .dmem_we(dmem_we),
         .dmem_re(dmem_re), .dmem_rdata(dmem_rdata), .dmem_ready(dmem_ready),
         .bram_addr(bram_addr), .bram_wdata(bram_wdata), .bram_we(bram_we), .bram_rdata(bram_rdata),
         .mmio_select(mmio_select), .mmio_wdata(mmio_wdata), .mmio_we(mmio_we), .mmio_rdata(32'd0),

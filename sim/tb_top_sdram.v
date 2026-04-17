@@ -110,6 +110,8 @@ module tb_top_sdram;
     wire        d_rsp_valid;
 
     dmem_router u_dmem_router (
+        .clk             (clk),
+        .rst_n           (rst_n),
         .dmem_addr       (dmem_addr),
         .dmem_wdata      (dmem_wdata),
         .dmem_we         (dmem_we),

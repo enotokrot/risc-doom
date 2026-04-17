@@ -125,6 +125,7 @@ module tb_doom;
 
     // ---- Data path ----
     dmem_router u_dmem_router (
+        .clk(clk), .rst_n(rst_n),
         .dmem_addr(dmem_addr), .dmem_wdata(dmem_wdata), .dmem_we(dmem_we),
         .dmem_re(dmem_re), .dmem_rdata(dmem_rdata), .dmem_ready(dmem_ready),
         .bram_addr(bram_addr), .bram_wdata(bram_wdata), .bram_we(bram_we),

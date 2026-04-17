@@ -201,6 +201,8 @@ module top (
     wire        d_rsp_valid;
 
     dmem_router u_dmem_router (
+        .clk             (clk_cpu),
+        .rst_n           (rst_n),
         .dmem_addr       (dmem_addr),
         .dmem_wdata      (dmem_wdata),
         .dmem_we         (dmem_we),

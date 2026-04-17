@@ -7,6 +7,10 @@
 
 module tb_routers;
 
+    reg clk = 0;
+    always #10 clk = ~clk;
+    reg rst_n = 1;
+
     integer pass_count = 0;
     integer fail_count = 0;
 
@@ -75,6 +79,8 @@ module tb_routers;
     reg         dr_sdram_rsp_valid;
 
     dmem_router u_dmem_router (
+        .clk             (clk),
+        .rst_n           (rst_n),
         .dmem_addr       (dr_dmem_addr),
         .dmem_wdata      (dr_dmem_wdata),
         .dmem_we         (dr_dmem_we),
