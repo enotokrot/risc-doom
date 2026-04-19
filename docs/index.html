@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>risc-doom — Documentation</title>
+<style>
+  :root{--bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;--text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;--accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .container{max-width:900px;margin:0 auto;padding:60px 40px 120px}
+  .hero{text-align:center;border-bottom:1px solid var(--border);padding-bottom:48px;margin-bottom:60px}
+  .hero h1{font-size:48px;margin:0 0 12px;letter-spacing:-.03em;font-weight:700;background:linear-gradient(135deg,#fff 20%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero .sub{color:var(--muted);font-size:18px;margin:0 0 24px;max-width:600px;display:inline-block}
+  .hero .stats{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;margin-top:20px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 20px;text-align:center}
+  .stat .num{font-size:24px;font-weight:700;color:var(--accent);font-family:"SF Mono","JetBrains Mono",Menlo,monospace;display:block}
+  .stat .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+
+  .chapter{margin:50px 0}
+  .chapter h2{font-size:14px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin:0 0 20px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .chapter h2 span{color:var(--accent);margin-right:12px;font-family:"SF Mono",monospace}
+
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:700px){.cards{grid-template-columns:1fr}}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;text-decoration:none;color:var(--text);transition:all 150ms ease;display:block}
+  .card:hover{border-color:var(--accent);background:var(--surface-2);transform:translateY(-2px)}
+  .card h3{font-size:17px;margin:0 0 6px;font-weight:600;color:var(--text)}
+  .card .desc{font-size:13px;color:var(--muted);margin:0 0 12px;line-height:1.5}
+  .card .meta{display:flex;gap:8px;flex-wrap:wrap}
+  .card .tag{font-size:10px;padding:3px 8px;border-radius:10px;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;border:1px solid var(--border)}
+  .card .tag.tut{color:var(--accent);border-color:var(--accent)}
+  .card .tag.spec{color:var(--accent-2);border-color:var(--accent-2)}
+  .card .tag.ver{color:var(--warn);border-color:var(--warn)}
+  .card .tag.bug{color:var(--danger);border-color:var(--danger)}
+  .card .tag.lines{color:var(--dim);border-color:var(--border)}
+
+  .toc{margin:60px 0;padding:30px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+  .toc h2{font-size:20px;margin:0 0 20px;font-weight:600}
+  .toc ol{padding-left:28px;margin:0}
+  .toc ol li{margin:6px 0}
+  .toc ol li a{color:var(--accent-2);text-decoration:none;font-size:14px}
+  .toc ol li a:hover{color:var(--accent);text-decoration:underline}
+  .toc ol li .detail{color:var(--dim);font-size:12px;margin-left:8px}
+
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+  footer{text-align:center;color:var(--dim);font-size:12px;margin-top:60px}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="hero">
+  <h1>risc-doom</h1>
+  <p class="sub">Complete documentation for an RV32IM CPU built from scratch on a Cyclone IV FPGA, with the goal of booting Doom.</p>
+  <div class="stats">
+    <div class="stat"><span class="num">10</span><span class="label">Documents</span></div>
+    <div class="stat"><span class="num">7,000+</span><span class="label">Lines of docs</span></div>
+    <div class="stat"><span class="num">275</span><span class="label">Tests passing</span></div>
+    <div class="stat"><span class="num">8</span><span class="label">Bugs found &amp; fixed</span></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="toc">
+  <h2>Table of Contents</h2>
+  <ol>
+    <li>
+      <strong>Architecture &amp; Overview</strong>
+      <ol>
+        <li><a href="architecture.html">System Architecture</a> <span class="detail">— CPU, memory map, pipeline, instruction set, performance budget</span></li>
+      </ol>
+    </li>
+    <li>
+      <strong>SDRAM Memory System</strong>
+      <ol>
+        <li><a href="sdram-tutorial.html">SDRAM Tutorial — From Physics to FSM</a> <span class="detail">— DRAM cell, banks, refresh, timing, protocol, controller design</span></li>
+        <li><a href="sdram-design.html">SDRAM Design Specification</a> <span class="detail">— controller FSM, arbiter, model, BRAM modules, waveforms</span></li>
+        <li><a href="sdram-verification.html">SDRAM Verification Plan</a> <span class="detail">— 10 VPs, 60 scenarios, coverage gates, pitfalls</span></li>
+      </ol>
+    </li>
+    <li>
+      <strong>Instruction Cache</strong>
+      <ol>
+        <li><a href="cache-tutorial.html">Cache Tutorial — Zero to Implementation</a> <span class="detail">— locality, lines, sets, replacement, our I-cache design</span></li>
+        <li><a href="icache-verification.html">I-Cache Verification Plan</a> <span class="detail">— 9 VPs, 80 scenarios, reset/boundary/stress tests</span></li>
+      </ol>
+    </li>
+    <li>
+      <strong>CPU Integration &amp; Bootloader</strong>
+      <ol>
+        <li><a href="integration-tutorial.html">Integration Tutorial — CPU to Memory to UART</a> <span class="detail">— pipeline stalls, routers, UART serial, bootloader protocol</span></li>
+        <li><a href="integration-design.html">Integration Design Specification</a> <span class="detail">— hazard unit, routers, UART RX, bootloader code, top.v wiring</span></li>
+        <li><a href="integration-verification.html">Integration Verification Plan</a> <span class="detail">— pipeline stalls, UART RX, bootloader protocol, full system</span></li>
+      </ol>
+    </li>
+    <li>
+      <strong>Bug Reports</strong>
+      <ol>
+        <li><a href="integration-bugs.html">Integration Bugs Post-mortem</a> <span class="detail">— 8 bugs found during Doom testing, root cause &amp; fix for each</span></li>
+      </ol>
+    </li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>I</span>Architecture &amp; Overview</h2>
+  <div class="cards">
+    <a href="architecture.html" class="card">
+      <h3>System Architecture</h3>
+      <p class="desc">The complete project overview. 5-stage RV32IM pipeline, memory map, SDRAM subsystem block diagram, I-cache design, boot sequence, Doom performance budget, and every design decision with alternatives considered.</p>
+      <div class="meta">
+        <span class="tag spec">reference</span>
+        <span class="tag lines">1,200 lines</span>
+        <span class="tag lines">14 sections</span>
+        <span class="tag lines">8 SVG diagrams</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>II</span>SDRAM Memory System</h2>
+  <div class="cards">
+    <a href="sdram-tutorial.html" class="card">
+      <h3>SDRAM Tutorial</h3>
+      <p class="desc">From the 1T1C DRAM cell through banks, refresh, and timing parameters to a working FSM. 24 sections covering every aspect of SDR SDRAM, ending with our HY57V641620ET-7 controller design.</p>
+      <div class="meta">
+        <span class="tag tut">tutorial</span>
+        <span class="tag lines">1,366 lines</span>
+        <span class="tag lines">24 sections</span>
+        <span class="tag lines">10 SVG diagrams</span>
+      </div>
+    </a>
+    <a href="sdram-design.html" class="card">
+      <h3>SDRAM Design Spec</h3>
+      <p class="desc">Implementation details: 23-state controller FSM diagram, address mapping, read/write/burst waveforms, refresh mechanism, arbiter FSM, mode register, timing constants, and test coverage.</p>
+      <div class="meta">
+        <span class="tag spec">design spec</span>
+        <span class="tag lines">1,000 lines</span>
+        <span class="tag lines">17 sections</span>
+        <span class="tag lines">8 SVG diagrams</span>
+      </div>
+    </a>
+    <a href="sdram-verification.html" class="card">
+      <h3>SDRAM Verification Plan</h3>
+      <p class="desc">Tape-out readiness: 10 verification plans covering init, read, write, burst, refresh, timing, addresses, arbiter, stress, and performance. Gate criteria, pitfall checklist, test runbook.</p>
+      <div class="meta">
+        <span class="tag ver">verification</span>
+        <span class="tag lines">535 lines</span>
+        <span class="tag lines">17 sections</span>
+        <span class="tag lines">60 scenarios</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>III</span>Instruction Cache</h2>
+  <div class="cards">
+    <a href="cache-tutorial.html" class="card">
+      <h3>Cache Tutorial</h3>
+      <p class="desc">From zero to implementation. Locality, cache lines, address splitting, direct-mapped vs set-associative, hit/miss paths, write policies, coherency, hierarchy, and our 4 KB I-cache walkthrough.</p>
+      <div class="meta">
+        <span class="tag tut">tutorial</span>
+        <span class="tag lines">1,059 lines</span>
+        <span class="tag lines">23 sections</span>
+        <span class="tag lines">9 SVG diagrams</span>
+      </div>
+    </a>
+    <a href="icache-verification.html" class="card">
+      <h3>I-Cache Verification Plan</h3>
+      <p class="desc">9 verification plans: reset stability, hit/miss paths, conflict eviction, address boundaries, refill protocol, integration, stress, and performance. 80 test scenarios, gate criteria.</p>
+      <div class="meta">
+        <span class="tag ver">verification</span>
+        <span class="tag lines">453 lines</span>
+        <span class="tag lines">16 sections</span>
+        <span class="tag lines">80 scenarios</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>IV</span>CPU Integration &amp; Bootloader</h2>
+  <div class="cards">
+    <a href="integration-tutorial.html" class="card">
+      <h3>Integration Tutorial</h3>
+      <p class="desc">Pipeline stalls in depth (I-miss drain vs D-stall freeze), memory routers, full system wiring, UART serial from scratch (TX and RX), and the UART bootloader protocol.</p>
+      <div class="meta">
+        <span class="tag tut">tutorial</span>
+        <span class="tag lines">1,384 lines</span>
+        <span class="tag lines">26 sections</span>
+        <span class="tag lines">10 SVG diagrams</span>
+      </div>
+    </a>
+    <a href="integration-design.html" class="card">
+      <h3>Integration Design Spec</h3>
+      <p class="desc">Hazard unit stall logic truth table, pipeline register guards, router designs, UART RX FSM, MMIO register map, full bootloader listing (55 instructions), top.v wiring, boot timeline.</p>
+      <div class="meta">
+        <span class="tag spec">design spec</span>
+        <span class="tag lines">904 lines</span>
+        <span class="tag lines">17 sections</span>
+        <span class="tag lines">4 SVG diagrams</span>
+      </div>
+    </a>
+    <a href="integration-verification.html" class="card">
+      <h3>Integration Verification Plan</h3>
+      <p class="desc">7 verification plans: pipeline stalls, routers, UART RX, bootloader protocol, full system, stress/endurance, and performance metrics. Known issues and synthesis considerations.</p>
+      <div class="meta">
+        <span class="tag ver">verification</span>
+        <span class="tag lines">981 lines</span>
+        <span class="tag lines">14 sections</span>
+        <span class="tag lines">60 scenarios</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>V</span>Bug Reports</h2>
+  <div class="cards">
+    <a href="integration-bugs.html" class="card">
+      <h3>Integration Bugs Post-mortem</h3>
+      <p class="desc">8 bugs found during Doom-like workload testing. Each with the expected flow, actual flow (with SVG timing diagrams), root cause analysis, fix, and why 270 unit tests missed it.</p>
+      <div class="meta">
+        <span class="tag bug">post-mortem</span>
+        <span class="tag lines">538 lines</span>
+        <span class="tag lines">10 sections</span>
+        <span class="tag lines">3 SVG diagrams</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<hr>
+
+<div class="chapter">
+  <h2><span>VI</span>Reading Order</h2>
+  <div style="padding:0 10px">
+    <p style="color:var(--muted);font-size:14px">If you're new to the project, read in this order:</p>
+    <ol style="color:var(--text);font-size:14px;line-height:2">
+      <li><a href="architecture.html" style="color:var(--accent-2);text-decoration:none">System Architecture</a> — understand the big picture</li>
+      <li><a href="sdram-tutorial.html" style="color:var(--accent-2);text-decoration:none">SDRAM Tutorial</a> — learn how DRAM works at the cell level</li>
+      <li><a href="sdram-design.html" style="color:var(--accent-2);text-decoration:none">SDRAM Design Spec</a> — see the actual controller implementation</li>
+      <li><a href="cache-tutorial.html" style="color:var(--accent-2);text-decoration:none">Cache Tutorial</a> — learn how caches work</li>
+      <li><a href="integration-tutorial.html" style="color:var(--accent-2);text-decoration:none">Integration Tutorial</a> — how everything connects</li>
+      <li><a href="integration-bugs.html" style="color:var(--accent-2);text-decoration:none">Integration Bugs</a> — learn from the mistakes</li>
+    </ol>
+    <p style="color:var(--muted);font-size:14px;margin-top:16px">For verification engineers, also read:</p>
+    <ol start="7" style="color:var(--text);font-size:14px;line-height:2">
+      <li><a href="sdram-verification.html" style="color:var(--accent-2);text-decoration:none">SDRAM Verification Plan</a></li>
+      <li><a href="icache-verification.html" style="color:var(--accent-2);text-decoration:none">I-Cache Verification Plan</a></li>
+      <li><a href="integration-verification.html" style="color:var(--accent-2);text-decoration:none">Integration Verification Plan</a></li>
+    </ol>
+  </div>
+</div>
+
+<footer>
+  risc-doom documentation · 10 documents · 7,420 lines · 2026
+</footer>
+
+</div>
+</body>
+</html>
