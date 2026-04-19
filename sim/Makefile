@@ -17,7 +17,7 @@ CORE_SRC := $(RTL)/rv32im_alu.v    \
             $(RTL)/rv32im_hazard.v  \
             $(RTL)/rv32im_cpu.v
 
-.PHONY: all alu cpu bytelane sdram_model sdram_ctrl arbiter icache routers integrated top_sdram loader lint wave_alu wave_cpu wave_bytelane clean help
+.PHONY: all alu cpu divider bytelane sdram_model sdram_ctrl arbiter icache routers integrated top_sdram loader vga lint wave_alu wave_cpu wave_bytelane clean help
 
 # ------------------------------------------------------------------
 #  Full RV32IM instruction test suite (48 tests)
@@ -35,7 +35,7 @@ wave_suite: tb_suite
 # ------------------------------------------------------------------
 #  Default: run all tests
 # ------------------------------------------------------------------
-all: alu cpu suite bytelane sdram_model
+all: alu cpu suite divider bytelane sdram_model
 
 # ------------------------------------------------------------------
 #  ALU unit test
@@ -46,6 +46,16 @@ alu: tb_alu
 
 tb_alu: tb_alu.v $(RTL)/rv32im_alu.v
 	iverilog $(IVFLAGS) -o tb_alu $(RTL)/rv32im_alu.v tb_alu.v
+
+# ------------------------------------------------------------------
+#  Divider unit test
+# ------------------------------------------------------------------
+divider: tb_divider
+	@echo "--- Running divider testbench ---"
+	vvp tb_divider
+
+tb_divider: tb_divider.v $(RTL)/rv32im_divider.v
+	iverilog $(IVFLAGS) -o tb_divider $(RTL)/rv32im_divider.v tb_divider.v
 
 # ------------------------------------------------------------------
 #  CPU integration test (default smoke-test program)
@@ -195,6 +205,21 @@ tb_loader: tb_loader.v $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(
 	iverilog $(IVFLAGS) -o tb_loader $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v ../rtl/peripherals/uart_tx.v ../rtl/peripherals/uart_rx.v tb_loader.v
 
 # ------------------------------------------------------------------
+#  VGA controller test
+# ------------------------------------------------------------------
+PERIPH  := ../rtl/peripherals
+
+vga: tb_vga
+	@echo "--- Running VGA controller test ---"
+	vvp tb_vga
+
+tb_vga: tb_vga.v $(PERIPH)/vga_ctrl.v
+	iverilog $(IVFLAGS) -o tb_vga $(PERIPH)/vga_ctrl.v tb_vga.v
+
+wave_vga: tb_vga
+	vvp tb_vga && gtkwave tb_vga.vcd &
+
+# ------------------------------------------------------------------
 #  Waveform viewers (opens GTKWave)
 # ------------------------------------------------------------------
 wave_alu: tb_alu.vcd
@@ -222,9 +247,9 @@ lint:
 #  Clean
 # ------------------------------------------------------------------
 clean:
-	rm -f tb_alu tb_cpu tb_suite tb_bytelane tb_sdram_model tb_sdram_ctrl tb_arbiter \
+	rm -f tb_alu tb_cpu tb_suite tb_divider tb_bytelane tb_sdram_model tb_sdram_ctrl tb_arbiter \
 	     tb_icache tb_routers tb_integrated tb_top_sdram tb_loader \
-	     tb_alu.vcd tb_cpu.vcd tb_suite.vcd tb_bytelane.vcd \
+	     tb_alu.vcd tb_cpu.vcd tb_suite.vcd tb_divider.vcd tb_bytelane.vcd \
 	     tb_sdram_model.vcd tb_sdram_ctrl.vcd tb_arbiter.vcd \
 	     tb_icache.vcd tb_routers.vcd tb_integrated.vcd tb_top_sdram.vcd tb_loader.vcd
 
