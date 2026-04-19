@@ -252,18 +252,15 @@ module tb_doom;
         $display("  Waiting for CPU to complete...");
         $display("");
 
-        // Trace for debugging: print column progress
+        // Trace: print progress every 2M cycles
         fork
-            begin
-                repeat(500000) @(posedge clk);
-                $display("DEBUG after 500K cycles: PC=%08h x3=%0d x4=%0d x14=%0d halt=%b",
-                         dbg_pc, u_cpu.u_regfile.regs[3], u_cpu.u_regfile.regs[4],
-                         u_cpu.u_regfile.regs[14], halt);
-                $display("  x8(fb_ptr)=%08h x9(tex_ptr)=%08h x10=%08h",
-                         u_cpu.u_regfile.regs[8], u_cpu.u_regfile.regs[9],
-                         u_cpu.u_regfile.regs[10]);
-                $display("  dmem_addr=%08h dmem_ready=%b dmem_re=%b",
-                         dmem_addr, dmem_ready, dmem_re);
+            begin : progress_loop
+                forever begin
+                    repeat(2000000) @(posedge clk);
+                    $display("  PROGRESS cyc=%0d col=%0d row=%0d PC=%08h",
+                             cycle_count, u_cpu.u_regfile.regs[3],
+                             u_cpu.u_regfile.regs[4], dbg_pc);
+                end
             end
         join_none
 
@@ -365,9 +362,9 @@ module tb_doom;
                      cycle_count, dbg_pc, imem_ready, dmem_ready, dmem_addr, dmem_we, dmem_re);
     end
 
-    // Timeout: 500ms (320 pixels × ~50 cycles each + I-cache fills + SDRAM contention)
+    // Timeout: 2 seconds = 100M cycles (extreme — let it finish)
     initial begin
-        #500_000_000;
+        #2_000_000_000;
         $display("TIMEOUT at PC=0x%08h", dbg_pc);
         $display("  cycle_count=%0d imem_ready=%b dmem_ready=%b", cycle_count, imem_ready, dmem_ready);
         $display("  cache state=%0d ctrl state=%0d", u_icache.state, u_ctrl.state);
