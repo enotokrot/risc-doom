@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Doom Test — Waveform Guide</title>
+<style>
+  :root{--bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;--text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;--accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .container{max-width:960px;margin:0 auto;padding:48px 40px 120px}
+  h1{font-size:36px;margin:0 0 8px;letter-spacing:-.02em;font-weight:700;background:linear-gradient(135deg,#fff 30%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:17px;margin:0 0 40px}
+  h2{font-size:22px;margin:48px 0 12px;color:var(--accent-2);font-weight:600;border-bottom:1px solid var(--border);padding-bottom:8px}
+  h3{font-size:16px;margin:28px 0 8px;color:var(--text);font-weight:600}
+  p{margin:0 0 14px}
+  p.note{background:var(--surface-2);border-left:3px solid var(--accent);padding:12px 16px;border-radius:0 6px 6px 0;font-size:14px}
+  p.warn{border-left-color:var(--warn)}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;color:var(--accent);border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px 18px;overflow-x:auto;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;line-height:1.6}
+  pre code{background:none;border:none;padding:0;color:var(--text)}
+  .kw{color:#c084fc}.num{color:#fbbf24}.cmt{color:var(--dim);font-style:italic}.str{color:#6ee7b7}.reg{color:#60a5fa}.sdram{color:#f87171}.hit{color:#6ee7b7}
+  table{width:100%;border-collapse:collapse;margin:14px 0 20px;font-size:13px}
+  th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:11px;letter-spacing:.06em;background:var(--surface)}
+  td.mono{font-family:"SF Mono",monospace}
+  tr:hover td{background:var(--surface)}
+  ul,ol{padding-left:20px}li{margin:5px 0}
+  hr{border:none;border-top:1px solid var(--border);margin:40px 0}
+  .phase{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.04em;margin-right:8px}
+  .ph-init{background:#1a2230;color:#60a5fa;border:1px solid #60a5fa}
+  .ph-exec{background:#0e2418;color:#6ee7b7;border:1px solid #6ee7b7}
+  .ph-stall{background:#2a1010;color:#f87171;border:1px solid #f87171}
+  .ph-done{background:#2a1f10;color:#fbbf24;border:1px solid #fbbf24}
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>Mini Doom Test</h1>
+<p class="sub">Waveform companion guide. What the program does, what each instruction is, and what to look for in GTKWave.</p>
+
+<pre><code>Run:   cd sim && /opt/homebrew/bin/gtkwave tb_doom_mini.vcd
+Result: 4 pixels rendered, 232 cycles, PASS</code></pre>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>What the program does</h2>
+
+<p>A simplified Doom column renderer. Reads 4 texture bytes from SDRAM, multiplies each by a brightness factor (fixed-point), and writes the result back to SDRAM as framebuffer pixels:</p>
+
+<pre><code><span class="cmt">// Pseudocode</span>
+texture_base  = <span class="num">0x2002_0000</span>   <span class="cmt">// SDRAM — pre-loaded with [100, 150, 200, 50]</span>
+framebuf_base = <span class="num">0x2001_0000</span>   <span class="cmt">// SDRAM — output pixels go here</span>
+brightness    = <span class="num">192</span>           <span class="cmt">// ~75% brightness (fixed-point 0.75 × 256)</span>
+
+<span class="kw">for</span> (row = <span class="num">0</span>; row < <span class="num">4</span>; row++) {
+    pixel = texture[row];                  <span class="cmt">// LBU from SDRAM → ~10 cycle stall</span>
+    pixel = (pixel * brightness) >> <span class="num">8</span>;    <span class="cmt">// MUL + SRLI (fixed-point multiply)</span>
+    framebuf[row] = pixel;                 <span class="cmt">// SB to SDRAM → ~10 cycle stall</span>
+}
+<span class="cmt">// ECALL → halt with PASS</span></code></pre>
+
+<p>Expected output pixels: <code>[75, 112, 150, 37]</code> (each input × 192 / 256).</p>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>Memory map used</h2>
+
+<table>
+<tr><th>Region</th><th>Address</th><th>Backing</th><th>Latency</th><th>Used for</th></tr>
+<tr><td>Boot ROM</td><td class="mono">0x0000_0000</td><td>BRAM (combinational)</td><td>0 cycles</td><td>LUI+JALR jump to SDRAM</td></tr>
+<tr><td>Code</td><td class="mono">0x2000_0000</td><td>SDRAM via I-cache</td><td>1 cycle (hit) / ~25 (miss)</td><td>16 instructions</td></tr>
+<tr><td>Texture</td><td class="mono">0x2002_0000</td><td>SDRAM via D-port</td><td>~10 cycles (uncached)</td><td>4 bytes read</td></tr>
+<tr><td>Framebuffer</td><td class="mono">0x2001_0000</td><td>SDRAM via D-port</td><td>~10 cycles (uncached)</td><td>4 bytes written</td></tr>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>The program — instruction by instruction</h2>
+
+<table>
+<tr><th>Addr</th><th>Hex</th><th>Assembly</th><th>What it does</th><th>Cache line</th></tr>
+<tr><td class="mono">0x0000</td><td class="mono">200200B7</td><td><code>LUI x1, 0x20020</code></td><td><span class="reg">x1</span> = 0x2002_0000 (texture base)</td><td rowspan="4" style="background:#1a2230;color:#60a5fa;text-align:center;font-size:11px">Line 0<br>0x0000–0x000F</td></tr>
+<tr><td class="mono">0x0004</td><td class="mono">20010137</td><td><code>LUI x2, 0x20010</code></td><td><span class="reg">x2</span> = 0x2001_0000 (framebuffer base)</td></tr>
+<tr><td class="mono">0x0008</td><td class="mono">0C000313</td><td><code>ADDI x6, x0, 192</code></td><td><span class="reg">x6</span> = 192 (brightness factor)</td></tr>
+<tr><td class="mono">0x000C</td><td class="mono">00000213</td><td><code>ADDI x4, x0, 0</code></td><td><span class="reg">x4</span> = 0 (row counter)</td></tr>
+<tr style="border-top:2px solid var(--border)"><td class="mono">0x0010</td><td class="mono">00400693</td><td><code>ADDI x13, x0, 4</code></td><td><span class="reg">x13</span> = 4 (loop limit)</td><td rowspan="4" style="background:#0e2418;color:#6ee7b7;text-align:center;font-size:11px">Line 1<br>0x0010–0x001F</td></tr>
+<tr><td class="mono">0x0014</td><td class="mono">004081B3</td><td><code>ADD x3, x1, x4</code></td><td>← <strong>LOOP START</strong><br><span class="reg">x3</span> = tex_base + row</td></tr>
+<tr><td class="mono">0x0018</td><td class="mono">0001C283</td><td><code>LBU x5, 0(x3)</code></td><td><span class="sdram">■ SDRAM READ</span> texture byte → <span class="reg">x5</span><br>Pipeline stalls ~10 cycles</td></tr>
+<tr><td class="mono">0x001C</td><td class="mono">026283B3</td><td><code>MUL x7, x5, x6</code></td><td><span class="reg">x7</span> = pixel × brightness (32-bit)</td></tr>
+<tr style="border-top:2px solid var(--border)"><td class="mono">0x0020</td><td class="mono">0083D293</td><td><code>SRLI x5, x7, 8</code></td><td><span class="reg">x5</span> = x7 >> 8 (take upper byte = result)</td><td rowspan="4" style="background:#2a1f10;color:#fbbf24;text-align:center;font-size:11px">Line 2<br>0x0020–0x002F</td></tr>
+<tr><td class="mono">0x0024</td><td class="mono">004101B3</td><td><code>ADD x3, x2, x4</code></td><td><span class="reg">x3</span> = fb_base + row</td></tr>
+<tr><td class="mono">0x0028</td><td class="mono">00518023</td><td><code>SB x5, 0(x3)</code></td><td><span class="sdram">■ SDRAM WRITE</span> pixel to framebuffer<br>Pipeline stalls ~10 cycles</td></tr>
+<tr><td class="mono">0x002C</td><td class="mono">00120213</td><td><code>ADDI x4, x4, 1</code></td><td><span class="reg">x4</span>++ (row counter)</td></tr>
+<tr style="border-top:2px solid var(--border)"><td class="mono">0x0030</td><td class="mono">FED212E3</td><td><code>BNE x4, x13, -28</code></td><td>If row ≠ 4 → jump back to 0x0014<br>2-cycle branch penalty if taken</td><td rowspan="4" style="background:#2a1010;color:#f87171;text-align:center;font-size:11px">Line 3<br>0x0030–0x003F</td></tr>
+<tr><td class="mono">0x0034</td><td class="mono">00000513</td><td><code>ADDI x10, x0, 0</code></td><td><span class="reg">x10</span> = 0 (PASS exit code)</td></tr>
+<tr><td class="mono">0x0038</td><td class="mono">05D00893</td><td><code>ADDI x17, x0, 93</code></td><td><span class="reg">x17</span> = 93 (exit syscall)</td></tr>
+<tr><td class="mono">0x003C</td><td class="mono">00000073</td><td><code>ECALL</code></td><td>Halt CPU → test checks x10=0</td></tr>
+</table>
+
+<p class="note"><strong>4 cache lines.</strong> The I-cache has 16-byte lines (4 words each). This program spans 4 lines. Each line causes a cold miss on first access (~25 cycles), then hits for free on re-access (loop iterations 2, 3, 4).</p>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>Register usage</h2>
+
+<table>
+<tr><th>Register</th><th>Purpose</th><th>Set at</th><th>Changes during loop?</th></tr>
+<tr><td class="mono">x1</td><td>Texture base address</td><td>0x0000 (LUI)</td><td>No — constant 0x2002_0000</td></tr>
+<tr><td class="mono">x2</td><td>Framebuffer base address</td><td>0x0004 (LUI)</td><td>No — constant 0x2001_0000</td></tr>
+<tr><td class="mono">x3</td><td>Temp pointer (tex_ptr or fb_ptr)</td><td>0x0014 / 0x0024</td><td>Yes — recomputed each iteration</td></tr>
+<tr><td class="mono">x4</td><td><strong>Row counter</strong> (0,1,2,3)</td><td>0x000C</td><td>Yes — increments at 0x002C</td></tr>
+<tr><td class="mono">x5</td><td>Pixel value (read, then brightness-adjusted)</td><td>0x0018 / 0x0020</td><td>Yes — overwritten each iteration</td></tr>
+<tr><td class="mono">x6</td><td>Brightness factor (192)</td><td>0x0008</td><td>No — constant</td></tr>
+<tr><td class="mono">x7</td><td>MUL result (32-bit product)</td><td>0x001C</td><td>Yes — intermediate</td></tr>
+<tr><td class="mono">x13</td><td>Loop limit (4)</td><td>0x0010</td><td>No — constant</td></tr>
+<tr><td class="mono">x10</td><td>Exit code (0 = PASS)</td><td>0x0034</td><td>Only once, after loop</td></tr>
+<tr><td class="mono">x17</td><td>Syscall number (93 = exit)</td><td>0x0038</td><td>Only once, before ECALL</td></tr>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>What happens in the waveform — phase by phase</h2>
+
+<h3><span class="phase ph-init">PHASE 1</span> SDRAM init + cache reset (cycles 0 – ~10,300)</h3>
+<p>You won't see this in the interesting part — skip past it. The SDRAM controller runs its 200 µs init sequence (10,000 cycles), then the I-cache clears 256 valid bits (256 cycles). After that the CPU starts fetching from the boot ROM.</p>
+<p><strong>Signals:</strong> <code>init_done = 0</code>, then <code>1</code>. <code>u_icache.state = 0</code> (RESET), then <code>1</code> (IDLE).</p>
+
+<h3><span class="phase ph-init">PHASE 2</span> Boot ROM → jump to SDRAM (cycles ~10,300 – ~10,305)</h3>
+<p>The boot ROM has two instructions: <code>LUI x1, 0x20000</code> + <code>JALR x0, x1, 0</code>. These execute from BRAM at 0-cycle latency. After the JALR, PC jumps to <code>0x2000_0000</code>.</p>
+<p><strong>Signals:</strong> <code>dbg_pc</code> changes from <code>0x00000000</code> to <code>0x20000000</code>. <code>imem_ready</code> stays 1 (BRAM is always ready).</p>
+
+<h3><span class="phase ph-stall">PHASE 3</span> I-cache cold miss — line 0 (cycles ~10,305 – ~10,330)</h3>
+<p>The CPU tries to fetch <code>0x2000_0000</code> but the I-cache is empty. Cold miss → refill from SDRAM.</p>
+<p><strong>Watch:</strong></p>
+<ul>
+<li><code>imem_ready</code> drops to <code>0</code> — pipeline freezes</li>
+<li><code>u_icache.state</code>: <code>1</code> (IDLE) → <code>2</code> (MISS_REQ) → <code>3</code> (MISS_FILL) → <code>1</code> (IDLE)</li>
+<li><code>u_arb.state</code>: <code>0</code> (IDLE) → <code>2</code> (BUSY_I) — I-cache refill gets arbiter</li>
+<li><code>ic_rsp_valid</code> pulses 4 times (4 words filling the cache line)</li>
+<li><code>dbg_pc</code> holds at <code>0x2000_0000</code> the entire time</li>
+<li>After ~25 cycles: <code>imem_ready</code> goes to <code>1</code>, pipeline resumes</li>
+</ul>
+
+<h3><span class="phase ph-exec">PHASE 4</span> Setup instructions execute (cycles ~10,330 – ~10,340)</h3>
+<p>Instructions 0x0000–0x000C execute at full speed — all register-immediate, no memory access, no stalls.</p>
+<p><strong>Watch:</strong> <code>dbg_pc</code> advances: 0000 → 0004 → 0008 → 000C. All within cache line 0 (hit). <code>imem_ready = 1</code>, <code>dmem_ready = 1</code>.</p>
+
+<h3><span class="phase ph-stall">PHASE 5</span> I-cache cold miss — line 1 (cycles ~10,340 – ~10,365)</h3>
+<p>PC reaches <code>0x2000_0010</code> — first instruction of cache line 1. Another cold miss, another ~25-cycle refill.</p>
+<p><strong>Watch:</strong> Same pattern as Phase 3 but for line 1.</p>
+
+<h3><span class="phase ph-exec">PHASE 6</span> Loop iteration 1: ADD + LBU (texture read)</h3>
+<p>PC at <code>0x0014</code>: <code>ADD x3, x1, x4</code> computes texture pointer. Then <code>0x0018</code>: <code>LBU x5, 0(x3)</code> — <strong>first SDRAM data read</strong>.</p>
+<p><strong>Watch:</strong></p>
+<ul>
+<li><code>dmem_addr</code> = <code>0x2002_0000</code> (texture byte 0)</li>
+<li><code>dmem_re</code> = <code>1</code></li>
+<li><code>dmem_ready</code> drops to <code>0</code> — D-side stall, entire pipeline freezes</li>
+<li><code>u_arb.state</code>: may show BUSY_I first (if I-cache is refilling line 2 simultaneously), then BUSY_D</li>
+<li>After ~10 cycles: <code>dmem_ready = 1</code>, data arrives</li>
+<li><code>x5</code> gets the texture byte value (100 = 0x64)</li>
+</ul>
+
+<h3><span class="phase ph-exec">PHASE 7</span> MUL + SRLI (fixed-point brightness)</h3>
+<p><code>MUL x7, x5, x6</code>: x7 = 100 × 192 = 19200 = 0x4B00. Then <code>SRLI x5, x7, 8</code>: x5 = 19200 >> 8 = 75 = 0x4B.</p>
+<p><strong>Watch:</strong> These execute in 1 cycle each (MUL is combinational in our ALU). But there may be an I-cache miss here — <code>0x0020</code> is on cache line 2 (first time accessing it).</p>
+
+<h3><span class="phase ph-stall">PHASE 8</span> SB — framebuffer write</h3>
+<p><code>SB x5, 0(x3)</code> stores the brightness-adjusted pixel (75) to SDRAM framebuffer at <code>0x2001_0000</code>.</p>
+<p><strong>Watch:</strong></p>
+<ul>
+<li><code>dmem_addr</code> = <code>0x2001_0000</code></li>
+<li><code>dmem_we</code> = <code>0001</code> (byte 0 only)</li>
+<li><code>dmem_ready</code> drops to <code>0</code> — D-side stall for the write</li>
+<li><code>u_arb.state</code>: BUSY_D (D-side write in progress)</li>
+<li>After ~10 cycles: write completes, pipeline resumes</li>
+</ul>
+
+<h3><span class="phase ph-exec">PHASE 9</span> ADDI + BNE (loop control)</h3>
+<p><code>ADDI x4, x4, 1</code>: row counter becomes 1. <code>BNE x4, x13, -28</code>: 1 ≠ 4 → branch taken → PC jumps back to <code>0x0014</code>.</p>
+<p><strong>Watch:</strong> <code>dbg_pc</code> jumps from <code>0x0030</code> back to <code>0x0014</code>. 2-cycle branch penalty (two instructions flushed from pipeline).</p>
+
+<h3><span class="phase ph-exec">PHASE 10</span> Iterations 2, 3, 4 — much faster!</h3>
+<p>The key insight: <strong>all I-cache lines are now warm</strong>. Lines 0-3 were filled during the first iteration. Iterations 2-4 hit the cache on every instruction fetch — zero I-cache stalls.</p>
+<p>Each iteration now costs only: ~10 cycles (LBU stall) + ~10 cycles (SB stall) + ~5 cycles (pipeline overhead) ≈ <strong>25 cycles per pixel</strong> vs ~80 cycles for the first pixel.</p>
+<p><strong>Watch:</strong> <code>imem_ready</code> stays <code>1</code> for the entire iteration. Only <code>dmem_ready</code> drops (for the texture read and framebuffer write).</p>
+<p><strong>Watch x4:</strong> increments 1→2→3→4. At x4=4: BNE falls through (4 == 4), loop exits.</p>
+
+<h3><span class="phase ph-done">PHASE 11</span> ECALL — halt</h3>
+<p>After the loop: <code>ADDI x10, x0, 0</code> (PASS), <code>ADDI x17, x0, 93</code> (exit), <code>ECALL</code>.</p>
+<p><strong>Watch:</strong> <code>halt</code> goes to <code>1</code> for one cycle. Test checks x10=0 → PASS.</p>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>Signals to add in GTKWave</h2>
+
+<h3>Group 1 — Program flow</h3>
+<pre><code>tb_doom_mini.dbg_pc[31:0]                     <span class="cmt">// Program counter</span>
+tb_doom_mini.halt                              <span class="cmt">// 1 when ECALL fires</span>
+tb_doom_mini.u_cpu.u_regfile.regs[4]           <span class="cmt">// x4 — row counter (0,1,2,3,4)</span>
+tb_doom_mini.u_cpu.u_regfile.regs[5]           <span class="cmt">// x5 — pixel value</span></code></pre>
+
+<h3>Group 2 — Stall signals (the interesting part)</h3>
+<pre><code>tb_doom_mini.imem_ready                        <span class="cmt">// 0 = I-cache miss → pipeline frozen</span>
+tb_doom_mini.dmem_ready                        <span class="cmt">// 0 = SDRAM D-side busy → pipeline frozen</span>
+tb_doom_mini.dmem_re                           <span class="cmt">// 1 = load instruction in MEM stage</span>
+tb_doom_mini.dmem_we[3:0]                      <span class="cmt">// nonzero = store in MEM stage</span>
+tb_doom_mini.dmem_addr[31:0]                   <span class="cmt">// address being read/written</span></code></pre>
+
+<h3>Group 3 — I-cache internals</h3>
+<pre><code>tb_doom_mini.u_icache.state[1:0]               <span class="cmt">// 0=RESET 1=IDLE 2=MISS_REQ 3=MISS_FILL</span>
+tb_doom_mini.cache_ready                       <span class="cmt">// hit signal from cache</span>
+tb_doom_mini.ic_req_valid                      <span class="cmt">// cache requesting SDRAM burst</span>
+tb_doom_mini.ic_rsp_valid                      <span class="cmt">// SDRAM returning data to cache</span></code></pre>
+
+<h3>Group 4 — SDRAM subsystem</h3>
+<pre><code>tb_doom_mini.u_arb.state[1:0]                  <span class="cmt">// 0=IDLE 1=BUSY_D 2=BUSY_I</span>
+tb_doom_mini.u_ctrl.state[4:0]                 <span class="cmt">// use sdram_state.txt filter</span>
+tb_doom_mini.d_req_valid                       <span class="cmt">// D-side request to arbiter</span>
+tb_doom_mini.d_rsp_valid                       <span class="cmt">// D-side response from controller</span></code></pre>
+
+<p class="note"><strong>Filter files:</strong> Right-click <code>u_arb.state</code> → Translate Filter File → <code>gtkwave-filters/arbiter_state.txt</code>. Right-click <code>u_ctrl.state</code> → <code>gtkwave-filters/sdram_state.txt</code>.</p>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>Timing breakdown</h2>
+
+<table>
+<tr><th>Phase</th><th>What</th><th>Cycles (approx)</th><th>Why</th></tr>
+<tr><td><span class="phase ph-init">INIT</span></td><td>SDRAM init + cache reset</td><td>~10,300</td><td>200 µs power-up + 256 valid-bit clear</td></tr>
+<tr><td><span class="phase ph-init">BOOT</span></td><td>Boot ROM → SDRAM jump</td><td>5</td><td>2 instructions from BRAM</td></tr>
+<tr><td><span class="phase ph-stall">MISS</span></td><td>I-cache cold miss × 4 lines</td><td>~100</td><td>~25 cycles per line × 4 lines</td></tr>
+<tr><td><span class="phase ph-stall">STALL</span></td><td>D-side SDRAM reads × 4</td><td>~40</td><td>~10 cycles per texture LBU × 4</td></tr>
+<tr><td><span class="phase ph-stall">STALL</span></td><td>D-side SDRAM writes × 4</td><td>~40</td><td>~10 cycles per framebuffer SB × 4</td></tr>
+<tr><td><span class="phase ph-exec">EXEC</span></td><td>Pipeline execution (all other instructions)</td><td>~40</td><td>Setup + MUL/SRLI + branches + ECALL</td></tr>
+<tr><td></td><td><strong>Total</strong></td><td><strong>~232</strong></td><td></td></tr>
+</table>
+
+<p><strong>Performance:</strong> 16 instructions × 4 iterations + 4 setup + 3 exit = ~71 instructions executed. 232 cycles / 71 instructions = <strong>CPI ≈ 3.3</strong>. Without SDRAM stalls it would be CPI ≈ 1.2. The uncached data path (no D-cache) costs ~2.1 CPI.</p>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>What the stall pattern looks like</h2>
+
+<pre><code><span class="cmt">// Simplified timeline of one loop iteration (after cold misses are done)</span>
+
+imem_ready: ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾  <span class="hit">← all hits (warm cache)</span>
+dmem_ready: ‾‾‾‾__________‾‾‾‾‾‾‾‾__________‾‾‾‾‾‾‾        <span class="sdram">← two D-stalls per iteration</span>
+                ↑                  ↑
+           <span class="sdram">LBU (tex read)</span>    <span class="sdram">SB (fb write)</span>
+
+PC:         0014 0018 <span class="sdram">STALL×10</span> 001C 0020 0024 0028 <span class="sdram">STALL×10</span> 002C 0030→0014
+            ADD  LBU            MUL  SRLI ADD  SB             ADDI BNE</code></pre>
+
+<p>The two SDRAM stalls (LBU and SB) dominate each iteration. Between them, MUL/SRLI/ADD execute at full speed (1 cycle each, cache hits).</p>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>Texture data in SDRAM</h2>
+
+<p>Pre-loaded at <code>0x2002_0000</code> (bank 0, row 256 in the SDRAM model):</p>
+
+<table>
+<tr><th>Byte offset</th><th>Address</th><th>Value</th><th>After brightness (×192/256)</th></tr>
+<tr><td>0</td><td class="mono">0x2002_0000</td><td>100 (0x64)</td><td>75 (0x4B)</td></tr>
+<tr><td>1</td><td class="mono">0x2002_0001</td><td>150 (0x96)</td><td>112 (0x70)</td></tr>
+<tr><td>2</td><td class="mono">0x2002_0002</td><td>200 (0xC8)</td><td>150 (0x96)</td></tr>
+<tr><td>3</td><td class="mono">0x2002_0003</td><td>50 (0x32)</td><td>37 (0x25)</td></tr>
+</table>
+
+<p>These are stored in the SDRAM model as two 16-bit halfwords:</p>
+<pre><code>u_model.mem[<span class="num">0</span>][<span class="num">256</span>*<span class="num">256</span> + <span class="num">0</span>] = {<span class="num">8'd150</span>, <span class="num">8'd100</span>};  <span class="cmt">// 0x9664</span>
+u_model.mem[<span class="num">0</span>][<span class="num">256</span>*<span class="num">256</span> + <span class="num">1</span>] = {<span class="num">8'd50</span>,  <span class="num">8'd200</span>};  <span class="cmt">// 0x32C8</span></code></pre>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<h2>How to navigate the waveform</h2>
+
+<ol>
+<li><strong>Skip to the action:</strong> Zoom to around <code>t = 206 µs</code> (10,300 cycles × 20 ns). Everything before that is SDRAM init.</li>
+<li><strong>Find the first I-cache miss:</strong> Look for <code>imem_ready</code> dropping to 0 while <code>dbg_pc = 0x2000_0000</code>.</li>
+<li><strong>Find the first D-side stall:</strong> Look for <code>dmem_ready</code> dropping to 0 while <code>dmem_addr = 0x2002_0000</code>.</li>
+<li><strong>Watch x4 increment:</strong> Each time <code>regs[4]</code> changes (0→1→2→3→4), one pixel has been rendered.</li>
+<li><strong>Compare iteration 1 vs 2:</strong> The gap between x4=0→1 is much longer than x4=1→2 (cold I-cache misses vs warm hits).</li>
+<li><strong>Find ECALL:</strong> <code>halt</code> pulses to 1 at the very end.</li>
+</ol>
+
+<hr>
+<p style="text-align:center;color:var(--dim);font-size:12px">Mini Doom waveform guide · risc-doom · 2026-04-19</p>
+
+</div>
+</body>
+</html>
