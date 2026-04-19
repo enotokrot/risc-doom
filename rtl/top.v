@@ -383,11 +383,25 @@ module top (
 
     assign led = gpio_out;
 
-    // ---- Timer — read mtime (low 32 bits) ------------------------------
-    reg  [31:0] mtime;
-    always @(posedge clk_cpu or negedge rst_n)
-        if (!rst_n) mtime <= 32'd0;
-        else        mtime <= mtime + 32'd1;
+    // ---- Timer — millisecond counter for I_GetTime() --------------------
+    // Prescaler: 50 MHz / 50000 = 1 kHz tick → mtime counts milliseconds
+    reg [31:0] mtime;
+    reg [15:0] mtime_prescaler;
+    localparam MTIME_PRESCALE = 16'd49999;  // 50000 - 1
+
+    always @(posedge clk_cpu or negedge rst_n) begin
+        if (!rst_n) begin
+            mtime          <= 32'd0;
+            mtime_prescaler <= 16'd0;
+        end else begin
+            if (mtime_prescaler == MTIME_PRESCALE) begin
+                mtime_prescaler <= 16'd0;
+                mtime           <= mtime + 32'd1;
+            end else begin
+                mtime_prescaler <= mtime_prescaler + 16'd1;
+            end
+        end
+    end
 
     // ---- MMIO read mux -------------------------------------------------
     always @(*) begin
