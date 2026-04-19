@@ -40,19 +40,34 @@ module icache (
     // -------------------------------------------------------------------------
     //  Storage arrays (combinational read)
     // -------------------------------------------------------------------------
-    reg [19:0] tag_ram  [0:255];
-    reg        valid    [0:255];
-    reg [31:0] data_ram [0:1023];   // 256 lines x 4 words
+    (* ramstyle = "M9K" *) reg [19:0] tag_ram  [0:255];
+    reg        valid    [0:255];          // distributed (only 256 bits)
+    (* ramstyle = "M9K" *) reg [31:0] data_ram [0:1023];   // 256 lines x 4 words
 
     // -------------------------------------------------------------------------
-    //  Hit detection (combinational)
+    //  Tag/data reads: combinational (SIM) or registered (SYNTH for M9K)
     // -------------------------------------------------------------------------
-    wire hit = valid[addr_idx] && (tag_ram[addr_idx] == addr_tag);
+`ifdef SIMULATION
+    wire [19:0] stored_tag  = tag_ram[addr_idx];
+    wire [31:0] stored_data = data_ram[{addr_idx, addr_word}];
+`else
+    reg [19:0] stored_tag;
+    reg [31:0] stored_data;
+    always @(posedge clk) begin
+        stored_tag  <= tag_ram[addr_idx];
+        stored_data <= data_ram[{addr_idx, addr_word}];
+    end
+`endif
 
     // -------------------------------------------------------------------------
-    //  CPU data output (combinational read from data_ram)
+    //  Hit detection
     // -------------------------------------------------------------------------
-    assign cpu_data = data_ram[{addr_idx, addr_word}];
+    wire hit = valid[addr_idx] && (stored_tag == addr_tag);
+
+    // -------------------------------------------------------------------------
+    //  CPU data output
+    // -------------------------------------------------------------------------
+    assign cpu_data = stored_data;
 
     // -------------------------------------------------------------------------
     //  FSM
