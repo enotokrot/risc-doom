@@ -71,16 +71,19 @@ module rv32im_cpu (
     reg        ifid_valid;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || flush_if_id) begin
+        if (!rst_n) begin
             ifid_pc    <= 32'h0;
-            ifid_instr <= 32'h0000_0013;   // ADDI x0,x0,0 — canonical NOP
+            ifid_instr <= 32'h0000_0013;
+            ifid_valid <= 1'b0;
+        end else if (flush_if_id) begin
+            ifid_pc    <= 32'h0;
+            ifid_instr <= 32'h0000_0013;
             ifid_valid <= 1'b0;
         end else if (!stall_if_id) begin
             ifid_pc    <= pc;
             ifid_instr <= imem_data;
             ifid_valid <= 1'b1;
         end
-        // On stall: all registers hold their values
     end
 
     // =========================================================================
@@ -163,7 +166,27 @@ module rv32im_cpu (
     localparam NOP_JUMP      = 1'b0;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n || flush_id_ex) begin
+        if (!rst_n) begin
+            idex_pc          <= 32'd0;
+            idex_rs1_data    <= 32'd0;
+            idex_rs2_data    <= 32'd0;
+            idex_rs1_addr    <= 5'd0;
+            idex_rs2_addr    <= 5'd0;
+            idex_rd_addr     <= 5'd0;
+            idex_imm         <= 32'd0;
+            idex_alu_op      <= NOP_ALU_OP;
+            idex_alu_src_a   <= `SRCA_RS1;
+            idex_alu_src_b   <= 1'b0;
+            idex_mem_read    <= NOP_MEM_READ;
+            idex_mem_write   <= NOP_MEM_WRITE;
+            idex_mem_funct3  <= 3'd0;
+            idex_reg_write   <= NOP_REG_WRITE;
+            idex_result_src  <= `RES_ALU;
+            idex_branch      <= NOP_BRANCH;
+            idex_jump        <= NOP_JUMP;
+            idex_is_jalr     <= 1'b0;
+            idex_ecall       <= 1'b0;
+        end else if (flush_id_ex) begin
             idex_pc          <= 32'd0;
             idex_rs1_data    <= 32'd0;
             idex_rs2_data    <= 32'd0;

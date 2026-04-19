@@ -20,7 +20,7 @@
 //
 //  *** Pin assignments are in quartus/risc_doom.qsf ***
 // =============================================================================
-`include "rtl/core/defines.vh"
+`include "defines.vh"
 `timescale 1ns/1ps
 
 module top (
@@ -143,7 +143,7 @@ module top (
     );
 
     bram_rom_4k #(
-        .INIT_FILE ("boot.hex")
+        .INIT_FILE ("../sw/loader/boot.hex")
     ) u_boot_rom (
         .clk   (clk_cpu),
         .addr  (rom_addr),
