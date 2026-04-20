@@ -65,12 +65,18 @@ module top (
 `ifdef SIMULATION
     assign clk_cpu   = clk_50;
     assign clk_sdram = clk_50;
+    reg clk_pixel_r = 0;
+    always @(posedge clk_50) clk_pixel_r <= ~clk_pixel_r;  // 50/2 = 25 MHz
+    wire clk_pixel;
+    assign clk_pixel = clk_pixel_r;
     assign pll_locked = 1'b1;
 `else
+    wire clk_pixel;
     pll u_pll (
         .inclk0  (clk_50),
         .c0      (clk_cpu),
         .c1      (clk_sdram),
+        .c2      (clk_pixel),
         .locked  (pll_locked)
     );
 `endif
@@ -418,13 +424,34 @@ module top (
     end
 
     // =========================================================================
-    //  VGA — stub (next milestone)
+    //  VGA controller
     // =========================================================================
-    assign vga_r     = 3'b0;
-    assign vga_g     = 3'b0;
-    assign vga_b     = 2'b0;
-    assign vga_hsync = 1'b1;
-    assign vga_vsync = 1'b1;
+    // Framebuffer: 1 KB test BRAM (wraps every 1 KB).
+    // Future: read from SDRAM via DMA during hblank.
+    reg [7:0] vga_fb_ram [0:1023];
+    wire [16:0] vga_fb_addr;
+    wire [7:0]  vga_fb_data;
+
+    assign vga_fb_data = vga_fb_ram[vga_fb_addr[9:0]];  // wraps every 1 KB
+
+    // Palette write from CPU via MMIO at 0x4000_0030
+    // CPU writes {pal_addr[7:0], pal_data[7:0]} as a halfword
+    wire vga_pal_we = (|mmio_we) && (dmem_addr == `ADDR_VGA_PAL);
+
+    vga_ctrl u_vga (
+        .clk_pixel (clk_pixel),
+        .rst_n     (rst_n),
+        .vga_r     (vga_r),
+        .vga_g     (vga_g),
+        .vga_b     (vga_b),
+        .vga_hsync (vga_hsync),
+        .vga_vsync (vga_vsync),
+        .fb_addr   (vga_fb_addr),
+        .fb_data   (vga_fb_data),
+        .pal_we    (vga_pal_we),
+        .pal_addr  (mmio_wdata[15:8]),
+        .pal_wdata (mmio_wdata[7:0])
+    );
 
 endmodule
 
@@ -436,10 +463,12 @@ module pll (
     input  wire inclk0,
     output wire c0,
     output wire c1,
+    output wire c2,
     output wire locked
 );
     assign c0     = inclk0;
     assign c1     = inclk0;
+    assign c2     = inclk0;
     assign locked = 1'b1;
 endmodule
 `endif

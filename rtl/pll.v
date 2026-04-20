@@ -4,6 +4,7 @@
 //  Input:  50 MHz (inclk0)
 //  Output: c0 = 50 MHz (0 deg)    — CPU clock
 //          c1 = 50 MHz (-75 deg)  — SDRAM clock (shifted for hold time)
+//          c2 = 25 MHz (0 deg)    — VGA pixel clock
 //          locked                 — PLL locked indicator
 // =============================================================================
 
@@ -11,6 +12,7 @@ module pll (
     input  wire inclk0,
     output wire c0,
     output wire c1,
+    output wire c2,
     output wire locked
 );
 
@@ -24,6 +26,10 @@ altpll #(
     .clk1_duty_cycle         (50),
     .clk1_multiply_by        (1),
     .clk1_phase_shift        ("-3000"),     // -3 ns = ~54 deg at 50 MHz
+    .clk2_divide_by          (2),
+    .clk2_duty_cycle         (50),
+    .clk2_multiply_by        (1),
+    .clk2_phase_shift        ("0"),
     .compensate_clock        ("CLK0"),
     .inclk0_input_frequency  (20000),       // 20000 ps = 50 MHz
     .intended_device_family  ("Cyclone IV E"),
@@ -58,7 +64,7 @@ altpll #(
     .port_scanwrite          ("PORT_UNUSED"),
     .port_clk0               ("PORT_USED"),
     .port_clk1               ("PORT_USED"),
-    .port_clk2               ("PORT_UNUSED"),
+    .port_clk2               ("PORT_USED"),
     .port_clk3               ("PORT_UNUSED"),
     .port_clk4               ("PORT_UNUSED"),
     .port_clk5               ("PORT_UNUSED"),
@@ -66,7 +72,7 @@ altpll #(
     .width_clock             (5)
 ) u_altpll (
     .inclk  ({1'b0, inclk0}),
-    .clk    ({3'b0, c1, c0}),
+    .clk    ({2'b0, c2, c1, c0}),
     .locked (locked),
     .activeclock (),
     .areset      (1'b0),

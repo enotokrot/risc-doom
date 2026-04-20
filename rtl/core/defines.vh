@@ -125,6 +125,7 @@
 `define ADDR_UART_RX    32'h4000_0004   // UART RX (read: {valid, data})
 `define ADDR_GPIO       32'h4000_0010
 `define ADDR_TIMER      32'h4000_0020
+`define ADDR_VGA_PAL    32'h4000_0030   // VGA palette write
 `define ADDR_VGA_FB     32'h5000_0000   // VGA frame-buffer in SDRAM
 
 // ---------------------------------------------------------------------------
