@@ -1,18 +1,20 @@
 # =============================================================================
-#  risc_doom.qsf — Quartus Prime settings for Cyclone IV EP4CE6E22C8
+#  risc_doom.qsf — Quartus Prime settings for OMDAZZ V3 EP4CE6E22C8N
 #
-#  Board: EP4CE6 Mini FPGA Development Board (common Chinese variant)
-#  Device: EP4CE6E22C8  (6272 LEs, 270 Kbits RAM, 15 multipliers, 2 PLLs)
+#  Board: OMDAZZ A-C4E6 V3 FPGA Experimenter Board
+#  Device: EP4CE6E22C8N (6272 LEs, 276 Kbit RAM, 15 multipliers, 2 PLLs)
+#  SDRAM: Hynix HY57V641620 (8 MB, 16-bit)
 #
-#  *** Pin assignments are for the common EP4CE6E22C8 mini-board ***
-#  *** Verify against YOUR board's schematic before synthesis!   ***
-#  *** Incorrect pin assignments can damage the FPGA.            ***
+#  Pin assignments verified against:
+#    - OMDAZZ V3 pin map documentation
+#    - forth2020/EP4CE6_OMDAZZ GitHub project
 # =============================================================================
 
 set_global_assignment -name FAMILY "Cyclone IV E"
 set_global_assignment -name DEVICE EP4CE6E22C8
 set_global_assignment -name TOP_LEVEL_ENTITY top
 set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
 
 # ---------------------------------------------------------------------------
 #  RTL source files
@@ -23,6 +25,7 @@ set_global_assignment -name VERILOG_FILE ../rtl/core/rv32im_alu.v
 set_global_assignment -name VERILOG_FILE ../rtl/core/rv32im_regfile.v
 set_global_assignment -name VERILOG_FILE ../rtl/core/rv32im_decode.v
 set_global_assignment -name VERILOG_FILE ../rtl/core/rv32im_hazard.v
+set_global_assignment -name VERILOG_FILE ../rtl/core/rv32im_divider.v
 # Memory subsystem
 set_global_assignment -name VERILOG_FILE ../rtl/memory/bram_rom_4k.v
 set_global_assignment -name VERILOG_FILE ../rtl/memory/bram_data_8k.v
@@ -50,42 +53,108 @@ set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
 set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
 set_global_assignment -name POWER_BOARD_THERMAL_MODEL "NONE (CONSERVATIVE)"
-
-# Timing: 50 MHz target
 set_global_assignment -name TIMING_ANALYZER_MULTICORNER_ANALYSIS ON
 set_global_assignment -name OPTIMIZE_MULTI_CORNER_TIMING ON
+set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
 
 # ---------------------------------------------------------------------------
-#  Pin assignments — EP4CE6E22C8 mini board
-#  !!! Adjust to your board schematic before programming !!!
-# ---------------------------------------------------------------------------
-
-# 50 MHz system clock
-
-# Reset button (active low)
-
-# UART TX/RX → USB-UART chip  (115200 8N1)
-
-# LEDs (active low on most boards)
-
-# VGA  (resistor-ladder DAC: 2R-1R per channel assumed)
-
-# SDRAM  (IS42S16160 or compatible 16-bit SDRAM)
-# Data bus
-# DQ[8:15] — COMMENTED OUT: need real pin numbers from YOUR board schematic
-# The generic assignments had invalid pins (45, 47, 48 are not user I/O on EP4CE6E22C8)
-# Address
-# Bank / control
-
-# ---------------------------------------------------------------------------
-#  I/O standards
-# ---------------------------------------------------------------------------
-
-# Fast output register for SDRAM clock
-
-# ---------------------------------------------------------------------------
-#  SDC reference  (create risc_doom.sdc separately)
+#  Timing constraints
 # ---------------------------------------------------------------------------
 set_global_assignment -name SDC_FILE risc_doom.sdc
 
-set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
+# ---------------------------------------------------------------------------
+#  Pin assignments — OMDAZZ V3 board (verified)
+# ---------------------------------------------------------------------------
+
+# 50 MHz system clock
+set_location_assignment PIN_23  -to clk_50
+
+# Reset button — using key[0] (active low, active-low pulled-up)
+set_location_assignment PIN_88  -to rst_btn_n
+
+# UART (via MAX3232)
+set_location_assignment PIN_114 -to uart_tx
+set_location_assignment PIN_115 -to uart_rxd
+
+# LEDs (active low, accent anode)
+set_location_assignment PIN_84  -to led[0]
+set_location_assignment PIN_85  -to led[1]
+set_location_assignment PIN_86  -to led[2]
+set_location_assignment PIN_87  -to led[3]
+
+# VGA (accent-ladder DAC, accent bit R2R)
+
+# SDRAM — Hynix HY57V641620 (from forth2020/EP4CE6_OMDAZZ verified mapping)
+# Data bus
+set_location_assignment PIN_28  -to sdram_dq[0]
+set_location_assignment PIN_30  -to sdram_dq[1]
+set_location_assignment PIN_31  -to sdram_dq[2]
+set_location_assignment PIN_32  -to sdram_dq[3]
+set_location_assignment PIN_33  -to sdram_dq[4]
+set_location_assignment PIN_34  -to sdram_dq[5]
+set_location_assignment PIN_38  -to sdram_dq[6]
+set_location_assignment PIN_39  -to sdram_dq[7]
+set_location_assignment PIN_54  -to sdram_dq[8]
+set_location_assignment PIN_53  -to sdram_dq[9]
+set_location_assignment PIN_52  -to sdram_dq[10]
+set_location_assignment PIN_51  -to sdram_dq[11]
+set_location_assignment PIN_50  -to sdram_dq[12]
+set_location_assignment PIN_49  -to sdram_dq[13]
+set_location_assignment PIN_46  -to sdram_dq[14]
+set_location_assignment PIN_44  -to sdram_dq[15]
+# Address
+set_location_assignment PIN_76  -to sdram_addr[0]
+set_location_assignment PIN_77  -to sdram_addr[1]
+set_location_assignment PIN_80  -to sdram_addr[2]
+set_location_assignment PIN_83  -to sdram_addr[3]
+set_location_assignment PIN_68  -to sdram_addr[4]
+set_location_assignment PIN_67  -to sdram_addr[5]
+set_location_assignment PIN_66  -to sdram_addr[6]
+set_location_assignment PIN_65  -to sdram_addr[7]
+set_location_assignment PIN_64  -to sdram_addr[8]
+set_location_assignment PIN_60  -to sdram_addr[9]
+set_location_assignment PIN_75  -to sdram_addr[10]
+set_location_assignment PIN_59  -to sdram_addr[11]
+# Bank select
+set_location_assignment PIN_73  -to sdram_ba[0]
+set_location_assignment PIN_74  -to sdram_ba[1]
+# Control
+set_location_assignment PIN_71  -to sdram_ras_n
+set_location_assignment PIN_70  -to sdram_cas_n
+set_location_assignment PIN_69  -to sdram_we_n
+set_location_assignment PIN_72  -to sdram_cs_n
+set_location_assignment PIN_58  -to sdram_cke
+set_location_assignment PIN_43  -to sdram_clk
+# Byte masks
+set_location_assignment PIN_42  -to sdram_dqm[0]
+set_location_assignment PIN_55  -to sdram_dqm[1]
+
+# ---------------------------------------------------------------------------
+#  I/O standards — all 3.3V LVTTL
+# ---------------------------------------------------------------------------
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to clk_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to rst_btn_n
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to uart_tx
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to uart_rxd
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to led[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to sdram_*
+
+# Fast output register for SDRAM clock
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_clk
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_dq[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_addr[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_ba[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_ras_n
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_cas_n
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_we_n
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_cs_n
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_cke
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_dqm[*]
+
+# Fast input register for SDRAM data
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to sdram_dq[*]
+
+# Unused pins as tri-state inputs (avoid contention with on-board peripherals)
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"
