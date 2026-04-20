@@ -52,6 +52,9 @@ module rv32im_hazard (
     input  wire        imem_ready,
     input  wire        dmem_ready,
 
+    // ---- Divider stall (from EX stage) -----------------------------------
+    input  wire        div_stall,     // is_div_op && !div_done
+
     // ---- Forwarding mux selects (to EX operand muxes) --------------------
     //  2'b00 = register-file value from ID/EX
     //  2'b01 = forward from EX/MEM (MEM stage result)
@@ -134,13 +137,15 @@ module rv32im_hazard (
     // Freezing everything is slightly less efficient (can't drain) but correct.
     wire any_mem_stall = imem_stall || dmem_stall;
 
-    assign stall_pc    =  load_use || any_mem_stall;
-    assign stall_if_id =  load_use || any_mem_stall;
-    assign flush_id_ex = (load_use || control_hazard) && !any_mem_stall;
-    assign flush_if_id =  control_hazard && !any_mem_stall;
+    assign stall_pc    =  load_use || any_mem_stall || div_stall;
+    assign stall_if_id =  load_use || any_mem_stall || div_stall;
+    assign flush_id_ex = (load_use || control_hazard) && !any_mem_stall && !div_stall;
+    assign flush_if_id =  control_hazard && !any_mem_stall && !div_stall;
 
-    assign stall_idex  = any_mem_stall;
-    assign stall_exmem = any_mem_stall;
-    assign stall_memwb = any_mem_stall;
+    // Freeze entire pipeline while divider computes.  On the div_done cycle,
+    // div_stall de-asserts and the correct result flows through EX/MEM normally.
+    assign stall_idex  = any_mem_stall || div_stall;
+    assign stall_exmem = any_mem_stall || div_stall;
+    assign stall_memwb = any_mem_stall || div_stall;
 
 endmodule

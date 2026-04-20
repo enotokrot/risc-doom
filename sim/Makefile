@@ -15,6 +15,7 @@ CORE_SRC := $(RTL)/rv32im_alu.v    \
             $(RTL)/rv32im_regfile.v \
             $(RTL)/rv32im_decode.v  \
             $(RTL)/rv32im_hazard.v  \
+            $(RTL)/rv32im_divider.v \
             $(RTL)/rv32im_cpu.v
 
 .PHONY: all alu cpu divider bytelane sdram_model sdram_ctrl arbiter icache routers integrated top_sdram loader vga lint wave_alu wave_cpu wave_bytelane clean help

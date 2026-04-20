@@ -244,9 +244,10 @@ module rv32im_cpu (
     // wb_rd_data and wb_reg_write already forward-declared above
 
     // ---- Hazard unit -------------------------------------------------------
-    // ex_branch_taken is resolved in EX stage below; declared here to avoid
-    // the implicit-wire warning from the forward reference in u_hazard.
+    // ex_branch_taken, div_stall are resolved in EX stage below;
+    // declared here to avoid implicit-wire warnings from forward references.
     wire ex_branch_taken;
+    wire div_stall;
 
     rv32im_hazard u_hazard (
         // EX stage instruction
@@ -269,6 +270,8 @@ module rv32im_cpu (
         // Memory-ready
         .imem_ready    (imem_ready),
         .dmem_ready    (dmem_ready),
+        // Divider stall
+        .div_stall     (div_stall),
         // Forwarding outputs
         .fwd_a         (fwd_a),
         .fwd_b         (fwd_b),
@@ -306,6 +309,40 @@ module rv32im_cpu (
         .zero     (ex_zero),
         .negative (ex_negative)
     );
+
+    // ---- Iterative divider (replaces combinational / and %) --------------
+    wire is_div_op = (idex_alu_op == `ALU_DIV)  || (idex_alu_op == `ALU_DIVU) ||
+                     (idex_alu_op == `ALU_REM)  || (idex_alu_op == `ALU_REMU);
+    wire div_is_signed = (idex_alu_op == `ALU_DIV) || (idex_alu_op == `ALU_REM);
+    wire div_is_rem    = (idex_alu_op == `ALU_REM) || (idex_alu_op == `ALU_REMU);
+
+    // Start divider on first cycle of a div op.
+    // Don't re-start if already busy, and don't re-trigger on the done cycle.
+    wire div_busy;
+    wire div_done;
+    wire div_start = is_div_op && !div_busy && !div_done;
+
+    wire [31:0] div_result;
+
+    rv32im_divider u_divider (
+        .clk      (clk),
+        .rst_n    (rst_n),
+        .start    (div_start),
+        .dividend (rs1_fwd),
+        .divisor  (rs2_fwd),
+        .is_signed(div_is_signed),
+        .is_rem   (div_is_rem),
+        .result   (div_result),
+        .done     (div_done),
+        .busy     (div_busy)
+    );
+
+    // Stall the pipeline while a div op is in EX and hasn't completed yet.
+    // On the div_done cycle, div_stall de-asserts and the result flows through.
+    assign div_stall = is_div_op && !div_done;
+
+    // When div_done pulses, use div_result instead of alu_result
+    wire [31:0] ex_result = div_done ? div_result : ex_alu_result;
 
     // ---- Branch condition evaluation -------------------------------------
     reg ex_branch_cond;
@@ -366,7 +403,7 @@ module rv32im_cpu (
             exmem_pc_plus4     <= 32'd0;
             exmem_ecall        <= 1'b0;
         end else if (!stall_exmem) begin
-            exmem_alu_result_r <= ex_alu_result;
+            exmem_alu_result_r <= ex_result;
             exmem_rs2_data     <= rs2_fwd;       // forwarded value for stores
             exmem_rd_addr_r    <= idex_rd_addr;
             exmem_reg_write_r  <= idex_reg_write;
