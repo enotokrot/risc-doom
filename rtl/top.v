@@ -138,6 +138,8 @@ module top (
     wire        cache_ready;
 
     imem_router u_imem_router (
+        .clk         (clk_cpu),
+        .rst_n       (rst_n),
         .cpu_addr    (imem_addr),
         .imem_data   (imem_data),
         .imem_ready  (imem_ready),
@@ -149,7 +151,7 @@ module top (
     );
 
     bram_rom_4k #(
-        .INIT_FILE ("../sw/loader/boot.hex")
+        .INIT_FILE ("led_test.mif")
     ) u_boot_rom (
         .clk   (clk_cpu),
         .addr  (rom_addr),
@@ -387,6 +389,22 @@ module top (
         if (!rst_n)          gpio_out <= 4'hF;    // all LEDs off (active low)
         else if (gpio_write) gpio_out <= mmio_wdata[3:0];
 
+    // LED[3] = hardware heartbeat (~1 Hz, proves clock works)
+    // LED[2] = CPU alive (active-low: ON when CPU exits reset and PC advances)
+    // LED[1] = SDRAM init done
+    // LED[0] = GPIO from CPU
+    reg [24:0] heartbeat_cnt;
+    always @(posedge clk_cpu or negedge rst_n)
+        if (!rst_n) heartbeat_cnt <= 25'd0;
+        else        heartbeat_cnt <= heartbeat_cnt + 25'd1;
+
+    // CPU alive: goes low (LED ON) when PC is no longer at reset address
+    reg cpu_alive;
+    always @(posedge clk_cpu or negedge rst_n)
+        if (!rst_n) cpu_alive <= 1'b1;  // LED off
+        else if (dbg_pc != `RESET_ADDR) cpu_alive <= 1'b0;  // LED on
+
+    // All 4 LEDs = GPIO (CPU controls them directly)
     assign led = gpio_out;
 
     // ---- Timer — millisecond counter for I_GetTime() --------------------
