@@ -38,6 +38,7 @@ set_global_assignment -name VERILOG_FILE ../rtl/memory/sdram_ctrl.v
 set_global_assignment -name VERILOG_FILE ../rtl/peripherals/uart_tx.v
 set_global_assignment -name VERILOG_FILE ../rtl/peripherals/uart_rx.v
 set_global_assignment -name VERILOG_FILE ../rtl/peripherals/vga_ctrl.v
+set_global_assignment -name VERILOG_FILE ../rtl/peripherals/jtag_bridge.v
 # PLL
 set_global_assignment -name VERILOG_FILE ../rtl/pll.v
 # Top level
@@ -69,8 +70,8 @@ set_global_assignment -name SDC_FILE risc_doom.sdc
 # 50 MHz system clock
 set_location_assignment PIN_23  -to clk_50
 
-# Reset button — using key[0] (active low, active-low pulled-up)
-set_location_assignment PIN_88  -to rst_btn_n
+# Reset — PIN_25 (active-low, directly from board reset circuit)
+set_location_assignment PIN_25  -to rst_btn_n
 
 # UART (via MAX3232)
 set_location_assignment PIN_114 -to uart_tx

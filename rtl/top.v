@@ -363,8 +363,8 @@ module top (
     );
 
     // ---- UART RX --------------------------------------------------------
-    wire [7:0] uart_rx_data;
-    wire       uart_rx_valid;
+    wire [7:0] phys_uart_rx_data;
+    wire       phys_uart_rx_valid;
     wire       uart_rx_clear;
 
     assign uart_rx_clear = dmem_re && (dmem_addr == `ADDR_UART_RX);
@@ -376,10 +376,37 @@ module top (
         .clk   (clk_cpu),
         .rst_n (rst_n),
         .rx    (uart_rxd),
-        .dout  (uart_rx_data),
-        .valid (uart_rx_valid),
+        .dout  (phys_uart_rx_data),
+        .valid (phys_uart_rx_valid),
         .clear (uart_rx_clear)
     );
+
+    // ---- JTAG Bridge (Virtual JTAG → byte stream) -----------------------
+    wire [7:0] jtag_rx_data;
+    wire       jtag_rx_valid;
+    wire       jtag_loading;
+    wire       jtag_done;
+
+`ifndef SIMULATION
+    jtag_bridge u_jtag (
+        .clk       (clk_cpu),
+        .rst_n     (rst_n),
+        .out_byte  (jtag_rx_data),
+        .out_valid (jtag_rx_valid),
+        .out_ready (1'b1),
+        .loading   (jtag_loading),
+        .done      (jtag_done)
+    );
+`else
+    assign jtag_rx_data  = 8'd0;
+    assign jtag_rx_valid = 1'b0;
+    assign jtag_loading  = 1'b0;
+    assign jtag_done     = 1'b0;
+`endif
+
+    // Mux: JTAG bytes override physical UART (JTAG has priority)
+    wire [7:0] uart_rx_data  = jtag_rx_valid ? jtag_rx_data  : phys_uart_rx_data;
+    wire       uart_rx_valid = jtag_rx_valid ? 1'b1          : phys_uart_rx_valid;
 
     // ---- GPIO (LEDs) ---------------------------------------------------
     wire gpio_write = (|mmio_we) && (dmem_addr == `ADDR_GPIO);
