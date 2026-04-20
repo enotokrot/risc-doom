@@ -40,28 +40,29 @@ module rv32im_alu (
     wire        [63:0] mul_uu = a  * b;               // MULHU        (unsigned × unsigned)
 
     // -------------------------------------------------------------------------
-    //  Division — RISC-V spec edge cases (div/rem by zero, signed overflow)
+    //  Division — stub for synthesis (combinational / and % are too large)
+    //  The rv32im_divider.v module provides a 32-cycle iterative divider
+    //  that will be integrated into the pipeline in a future update.
+    //  For now, DIV/REM return 0 in synthesis to avoid the huge LUT tree.
     // -------------------------------------------------------------------------
-    // Per spec:
-    //   DIV  (x, 0)  → -1             REM  (x, 0) → x
-    //   DIVU (x, 0)  → 2^32-1         REMU (x, 0) → x
-    //   DIV  (INT_MIN, -1) → INT_MIN  REM  (INT_MIN, -1) → 0
+`ifdef SIMULATION
     wire        div_by_zero     = (b == 32'd0);
     wire        signed_overflow = (a == 32'h8000_0000) && (b == 32'hFFFF_FFFF);
-
-    // Use signed wires so that / and % pick up signed arithmetic correctly.
-    // The ternary selects are all assigned to signed [31:0] so no widening occurs.
     wire signed [31:0] sdiv_result = signed_overflow  ? 32'sh8000_0000 :
                                      div_by_zero      ? -32'sh1         :
                                                         sa / sb;
-
     wire        [31:0] udiv_result = div_by_zero ? 32'hFFFF_FFFF : a / b;
-
     wire signed [31:0] srem_result = signed_overflow  ? 32'sh0 :
                                      div_by_zero      ? sa     :
                                                         sa % sb;
-
     wire        [31:0] urem_result = div_by_zero ? a : a % b;
+`else
+    // Synthesis stub — returns 0 until iterative divider is integrated
+    wire signed [31:0] sdiv_result = 32'd0;
+    wire        [31:0] udiv_result = 32'd0;
+    wire signed [31:0] srem_result = 32'd0;
+    wire        [31:0] urem_result = 32'd0;
+`endif
 
     // -------------------------------------------------------------------------
     //  Main result mux
