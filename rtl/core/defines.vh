@@ -126,6 +126,10 @@
 `define ADDR_GPIO       32'h4000_0010
 `define ADDR_TIMER      32'h4000_0020
 `define ADDR_VGA_PAL    32'h4000_0030   // VGA palette write
+`define ADDR_SPI_DATA   32'h4000_0040   // SPI TX (write) / RX (read)
+`define ADDR_SPI_STATUS 32'h4000_0044   // SPI status (bit 0 = busy)
+`define ADDR_SPI_CLKDIV 32'h4000_0048   // SPI clock divider
+`define ADDR_SPI_CS     32'h4000_004C   // SPI chip-select control
 `define ADDR_VGA_FB     32'h5000_0000   // VGA frame-buffer in SDRAM
 
 // ---------------------------------------------------------------------------

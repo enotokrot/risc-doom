@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPGA Bring-up Guide — risc-doom</title>
+<style>
+  :root{--bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;--text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;--accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11;--success:#34d399}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .container{max-width:900px;margin:0 auto;padding:60px 40px 120px}
+  h1{font-size:36px;margin:0 0 8px;letter-spacing:-.02em;font-weight:700;background:linear-gradient(135deg,#fff 20%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .subtitle{color:var(--muted);font-size:16px;margin:0 0 48px}
+  h2{font-size:22px;margin:48px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border);color:var(--text)}
+  h2 span.num{color:var(--accent);font-family:"SF Mono","JetBrains Mono",Menlo,monospace;margin-right:10px}
+  h3{font-size:17px;margin:32px 0 12px;color:var(--accent-2)}
+  p{margin:12px 0;color:var(--text)}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:20px;overflow-x:auto;margin:16px 0}
+  pre code{background:none;border:none;padding:0;font-size:13px;line-height:1.6}
+  .note{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:16px 20px;margin:20px 0}
+  .note.warn{border-left-color:var(--warn)}
+  .note.danger{border-left-color:var(--danger)}
+  .note.success{border-left-color:var(--success)}
+  .note strong{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .note.warn strong{color:var(--warn)}
+  .note.danger strong{color:var(--danger)}
+  .note.success strong{color:var(--success)}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+  th,td{padding:10px 14px;text-align:left;border:1px solid var(--border)}
+  th{background:var(--surface);color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  td code{font-size:12px}
+  .diagram{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px;margin:20px 0;text-align:center}
+  .step{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px;margin:16px 0}
+  .step .num{display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;background:var(--accent);color:var(--bg);border-radius:50%;font-weight:700;font-size:13px;margin-right:12px}
+  .timeline{position:relative;padding-left:30px;margin:24px 0}
+  .timeline::before{content:'';position:absolute;left:12px;top:0;bottom:0;width:2px;background:var(--border)}
+  .timeline .event{position:relative;margin:16px 0;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:8px}
+  .timeline .event::before{content:'';position:absolute;left:-23px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+  .timeline .event .time{font-size:12px;color:var(--dim);font-family:"SF Mono",monospace}
+  .led-table td:first-child{font-family:"SF Mono",monospace;color:var(--accent)}
+  footer{text-align:center;color:var(--dim);font-size:12px;margin-top:60px;padding-top:20px;border-top:1px solid var(--border)}
+  nav{margin-bottom:40px;padding:12px 0;border-bottom:1px solid var(--border)}
+  nav a{color:var(--muted);font-size:13px;margin-right:16px}nav a:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="container">
+
+<nav>
+  <a href="index.html">Documentation Index</a>
+  <a href="architecture.html">Architecture</a>
+  <a href="integration-tutorial.html">Integration</a>
+</nav>
+
+<h1>FPGA Bring-up Guide</h1>
+<p class="subtitle">From synthesis to running programs on the OMDAZZ V3 board (EP4CE6E22C8N)</p>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">1</span>Overview</h2>
+
+<p>This document covers the complete workflow for getting code running on real hardware:</p>
+<ul>
+  <li>macOS synthesis toolchain (Docker + Quartus Prime Lite)</li>
+  <li>FPGA programming (openFPGALoader via USB Blaster)</li>
+  <li>The "bake into bitstream" ROM approach (and why it was needed)</li>
+  <li>The <code>load_program.py</code> script for ~1 minute iteration cycles</li>
+  <li>Hardware verification results (LED tests, SDRAM test)</li>
+</ul>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">2</span>Toolchain Setup (macOS)</h2>
+
+<h3>Requirements</h3>
+<table>
+  <tr><th>Tool</th><th>Purpose</th><th>Install</th></tr>
+  <tr><td><code>Docker Desktop</code></td><td>Run Quartus in linux/amd64 container</td><td>docker.com</td></tr>
+  <tr><td><code>openFPGALoader</code></td><td>Program FPGA via USB Blaster</td><td><code>brew install openfpgaloader</code></td></tr>
+  <tr><td><code>USB Blaster</code></td><td>JTAG programmer (clone works)</td><td>Hardware, ~$5</td></tr>
+</table>
+
+<h3>Docker Image</h3>
+<pre><code>docker pull --platform linux/amd64 raetro/quartus:20.1</code></pre>
+
+<div class="note">
+<strong>Note</strong><br>
+On Apple Silicon (M1/M2/M3/M4), Quartus runs under Rosetta emulation in Docker.
+Synthesis takes ~50 seconds. No special macOS drivers needed for USB Blaster on modern macOS (14+).
+</div>
+
+<h3>Verify USB Blaster</h3>
+<pre><code># Should show the device
+openFPGALoader --detect
+
+# Expected output:
+# index 0: 0x020f10dd (controller)
+# index 1: 0x020f10dd</code></pre>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">3</span>The ROM Problem and Solution</h2>
+
+<h3>What We Tried (All Failed on FPGA)</h3>
+
+<table>
+  <tr><th>Approach</th><th>Works in Sim?</th><th>Works on FPGA?</th><th>Why it Failed</th></tr>
+  <tr><td>MIF file + <code>ram_init_file</code></td><td>Yes</td><td>No</td><td>M9K blocks didn't initialize from MIF</td></tr>
+  <tr><td><code>$readmemh</code> in initial block</td><td>Yes</td><td>No</td><td>Initial blocks are simulation-only</td></tr>
+  <tr><td><code>(*ram_init_file=...*)   </code> attribute</td><td>Yes</td><td>No</td><td>Quartus ignored the attribute</td></tr>
+  <tr><td>Quartus IP (ROM: 1-PORT)</td><td>N/A</td><td>Not tested</td><td>Would have required IP wizard setup</td></tr>
+</table>
+
+<h3>Working Solution: LUT-based Combinational ROM</h3>
+
+<p>Instead of using M9K block RAM, the ROM is implemented as a combinational <code>case</code> statement that synthesizes into LUTs:</p>
+
+<pre><code>`ifdef SIMULATION
+    // Sim: use memory array with $readmemh
+    reg [31:0] mem [0:1023];
+    initial begin
+        if (INIT_FILE != "") $readmemh(INIT_FILE, mem);
+    end
+    always @(posedge clk) rdata &lt;= mem[addr];
+`else
+    // Synthesis: combinational case (LUT-based)
+    always @(*) begin
+        case (addr)
+            10'd0: rdata = 32'h400000B7;  // lui x1, 0x40000
+            10'd1: rdata = 32'h01008093;  // addi x1, x1, 16
+            // ... program instructions ...
+            default: rdata = 32'h0000_0013; // NOP
+        endcase
+    end
+`endif</code></pre>
+
+<div class="note success">
+<strong>Why this works</strong><br>
+LUT-based ROM requires no initialization mechanism &mdash; the "data" is the logic itself.
+The ROM contents are literally the combinational truth table. Quartus maps this to LEs
+(Logic Elements), not M9K blocks. For programs up to ~256 instructions, this fits easily
+in the EP4CE6's 6,272 LEs.
+</div>
+
+<div class="note warn">
+<strong>Capacity limit</strong><br>
+The EP4CE6E22C8N has 6,272 LEs total. Each ROM word uses ~4-8 LEs depending on the pattern.
+Practical limit is ~256 words (1 KB) for the boot ROM before it starts crowding out CPU logic.
+For larger programs, use the UART bootloader to load into SDRAM.
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">4</span>Program Loading Flow</h2>
+
+<div class="diagram">
+<svg viewBox="0 0 700 320" width="700" height="320" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#6ee7b7"/>
+    </marker>
+  </defs>
+  <!-- Boxes -->
+  <rect x="20" y="20" width="140" height="50" rx="8" fill="#11141b" stroke="#232834" stroke-width="1.5"/>
+  <text x="90" y="50" text-anchor="middle" fill="#e6e8ed" font-size="13" font-family="SF Mono,monospace">program.bin</text>
+
+  <rect x="200" y="20" width="180" height="50" rx="8" fill="#11141b" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="290" y="42" text-anchor="middle" fill="#6ee7b7" font-size="12" font-family="SF Mono,monospace">load_program.py</text>
+  <text x="290" y="58" text-anchor="middle" fill="#8b92a0" font-size="10">generates case stmt</text>
+
+  <rect x="420" y="20" width="140" height="50" rx="8" fill="#11141b" stroke="#232834" stroke-width="1.5"/>
+  <text x="490" y="42" text-anchor="middle" fill="#e6e8ed" font-size="12" font-family="SF Mono,monospace">bram_rom_4k.v</text>
+  <text x="490" y="58" text-anchor="middle" fill="#8b92a0" font-size="10">patched case()</text>
+
+  <rect x="420" y="110" width="140" height="50" rx="8" fill="#11141b" stroke="#60a5fa" stroke-width="1.5"/>
+  <text x="490" y="132" text-anchor="middle" fill="#60a5fa" font-size="12" font-family="SF Mono,monospace">Quartus (Docker)</text>
+  <text x="490" y="148" text-anchor="middle" fill="#8b92a0" font-size="10">~50s synthesis</text>
+
+  <rect x="420" y="200" width="140" height="50" rx="8" fill="#11141b" stroke="#232834" stroke-width="1.5"/>
+  <text x="490" y="222" text-anchor="middle" fill="#e6e8ed" font-size="12" font-family="SF Mono,monospace">risc_doom.rbf</text>
+  <text x="490" y="238" text-anchor="middle" fill="#8b92a0" font-size="10">raw binary file</text>
+
+  <rect x="200" y="200" width="180" height="50" rx="8" fill="#11141b" stroke="#fbbf24" stroke-width="1.5"/>
+  <text x="290" y="222" text-anchor="middle" fill="#fbbf24" font-size="12" font-family="SF Mono,monospace">openFPGALoader</text>
+  <text x="290" y="238" text-anchor="middle" fill="#8b92a0" font-size="10">USB Blaster JTAG</text>
+
+  <rect x="20" y="200" width="140" height="50" rx="8" fill="#11141b" stroke="#34d399" stroke-width="2"/>
+  <text x="90" y="222" text-anchor="middle" fill="#34d399" font-size="12" font-family="SF Mono,monospace">FPGA Running</text>
+  <text x="90" y="238" text-anchor="middle" fill="#8b92a0" font-size="10">EP4CE6E22C8N</text>
+
+  <!-- Arrows -->
+  <line x1="160" y1="45" x2="195" y2="45" stroke="#6ee7b7" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="380" y1="45" x2="415" y2="45" stroke="#6ee7b7" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="490" y1="70" x2="490" y2="105" stroke="#6ee7b7" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="490" y1="160" x2="490" y2="195" stroke="#6ee7b7" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="420" y1="225" x2="385" y2="225" stroke="#6ee7b7" stroke-width="1.5" marker-end="url(#ah)"/>
+  <line x1="200" y1="225" x2="165" y2="225" stroke="#6ee7b7" stroke-width="1.5" marker-end="url(#ah)"/>
+
+  <!-- Time annotation -->
+  <text x="350" y="290" text-anchor="middle" fill="#5a6373" font-size="12" font-family="SF Mono,monospace">Total: ~60 seconds from edit to running on hardware</text>
+</svg>
+</div>
+
+<h3>Usage</h3>
+
+<pre><code># Load a binary file
+python3 sw/load_program.py sw/sdram_test.bin
+
+# Load a hex file (one 32-bit word per line)
+python3 sw/load_program.py sw/test_led_on.hex</code></pre>
+
+<h3>What the Script Does</h3>
+
+<div class="step"><span class="num">1</span><strong>Parse</strong> &mdash; Reads .bin (raw bytes, little-endian) or .hex (text, one word/line)</div>
+<div class="step"><span class="num">2</span><strong>Generate</strong> &mdash; Creates Verilog case statements from the instruction words</div>
+<div class="step"><span class="num">3</span><strong>Patch</strong> &mdash; Writes the updated <code>bram_rom_4k.v</code> (simulation path untouched)</div>
+<div class="step"><span class="num">4</span><strong>Synthesize</strong> &mdash; Runs <code>syn.sh</code> (Docker &rarr; Quartus compile &rarr; SOF output)</div>
+<div class="step"><span class="num">5</span><strong>Convert</strong> &mdash; SOF &rarr; RBF (raw binary format for passive serial)</div>
+<div class="step"><span class="num">6</span><strong>Program</strong> &mdash; openFPGALoader sends RBF via USB Blaster JTAG</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">5</span>Hardware Verification Results</h2>
+
+<h3>Test Progression</h3>
+
+<div class="timeline">
+  <div class="event">
+    <div class="time">Test 1: Hardware Heartbeat (no CPU)</div>
+    <p>PLL-driven counter on LED[0]. <strong>Result: LED blinks at ~1 Hz.</strong> Confirms clock, PLL, and pin assignments work.</p>
+  </div>
+  <div class="event">
+    <div class="time">Test 2: CPU Alive</div>
+    <p>CPU executes from ROM, writes to GPIO register, toggles LED[3]. <strong>Result: LED[3] toggles.</strong> Confirms CPU fetches and executes instructions, GPIO MMIO works.</p>
+  </div>
+  <div class="event">
+    <div class="time">Test 3: LED Counter</div>
+    <p>CPU runs a delay loop and increments a 4-bit counter on LEDs. <strong>Result: Binary count visible.</strong> Confirms branches, arithmetic, and sustained execution.</p>
+  </div>
+  <div class="event">
+    <div class="time">Test 4: SDRAM Read/Write</div>
+    <p>Write 0xDEADBEEF and 0xCAFEBABE to SDRAM, read back, compare. <strong>Result: All 4 LEDs ON (PASS).</strong> Confirms full memory hierarchy: CPU &rarr; dmem_router &rarr; arbiter &rarr; SDRAM controller &rarr; HY57V641620 chip.</p>
+  </div>
+</div>
+
+<h3>SDRAM Test Program (21 instructions)</h3>
+
+<pre><code># Memory map:
+#   0x2000_0000 = SDRAM base
+#   0x4000_0010 = GPIO/LED register
+
+# Write test pattern 1
+lui   x1, 0x20000       # x1 = 0x2000_0000 (SDRAM base)
+lui   x2, 0xDEADB       # x2 = 0xDEADB000
+addi  x2, x2, 0xEEF     # x2 = 0xDEADBEEF (sign-extends, need adjust)
+sw    x2, 0(x1)         # SDRAM[0] = 0xDEADBEEF
+
+# Write test pattern 2
+lui   x3, 0xCAFEB       # x3 = 0xCAFEB000
+addi  x3, x3, 0xABE     # x3 = 0xCAFEBABE
+sw    x3, 4(x1)         # SDRAM[4] = 0xCAFEBABE
+
+# Read back and verify
+lw    x4, 0(x1)         # x4 = SDRAM[0]
+bne   x4, x2, fail      # if mismatch, jump to fail
+lw    x5, 4(x1)         # x5 = SDRAM[4]
+bne   x5, x3, fail      # if mismatch, jump to fail
+
+# PASS: all LEDs on
+lui   x6, 0x40000       # GPIO base
+addi  x6, x6, 0x10      # 0x4000_0010
+addi  x7, x0, 0xF       # 0xF = all 4 LEDs
+sw    x7, 0(x6)         # LEDs = 1111
+j     .                  # halt
+
+# FAIL: show error pattern
+fail:
+sw    x0, 0(x6)         # LEDs = 0000
+j     .                  # halt</code></pre>
+
+<h3>LED Diagnostic Patterns</h3>
+
+<table class="led-table">
+  <tr><th>LEDs [3:0]</th><th>Meaning</th></tr>
+  <tr><td>1111</td><td>All tests passed (SDRAM working)</td></tr>
+  <tr><td>0000</td><td>SDRAM test failed (read != write)</td></tr>
+  <tr><td>0001</td><td>Blinking = PLL heartbeat (no CPU)</td></tr>
+  <tr><td>1000</td><td>Toggling = CPU alive, GPIO working</td></tr>
+  <tr><td>counting</td><td>Binary counter = CPU running loops</td></tr>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">6</span>Synthesis Script (<code>syn.sh</code>)</h2>
+
+<pre><code>#!/bin/bash
+# Run Quartus synthesis in Docker
+docker run --rm --platform linux/amd64 \
+  -v "$(pwd)":/work -w /work/quartus \
+  raetro/quartus:20.1 \
+  quartus_sh --flow compile risc_doom</code></pre>
+
+<p>This performs the full Quartus flow: Analysis &amp; Synthesis &rarr; Fitter &rarr; Timing Analyzer &rarr; Assembler. Output is <code>quartus/output_files/risc_doom.sof</code>.</p>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">7</span>Alternative: JTAG Virtual Bridge</h2>
+
+<p>For larger programs (beyond ROM capacity), the design includes a JTAG Virtual Bridge
+(<code>rtl/peripherals/jtag_bridge.v</code>) that can stream bytes into SDRAM via Quartus's
+<code>sld_virtual_jtag</code> megafunction.</p>
+
+<pre><code># Requires Quartus tools on the host (not available on macOS)
+quartus_stp -t sw/jtag_load.tcl program.bin</code></pre>
+
+<div class="note warn">
+<strong>Limitation</strong><br>
+The Virtual JTAG approach requires <code>quartus_stp</code> which only runs on Linux/Windows.
+On macOS via Docker, the USB Blaster passthrough to a container is non-trivial.
+For the UART bootloader approach (when a USB-TTL adapter is available), the CPU's boot ROM
+contains a 55-instruction loader that receives bytes over UART and writes them to SDRAM.
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">8</span>Program Loading Paths Summary</h2>
+
+<table>
+  <tr><th>Method</th><th>Max Size</th><th>Speed</th><th>Requirements</th></tr>
+  <tr>
+    <td><strong>Bake into ROM</strong><br><code>load_program.py</code></td>
+    <td>~1 KB (256 words)</td>
+    <td>~60 seconds</td>
+    <td>Docker + openFPGALoader</td>
+  </tr>
+  <tr>
+    <td><strong>UART Bootloader</strong><br>serial upload to SDRAM</td>
+    <td>8 MB (full SDRAM)</td>
+    <td>~6s for 64 KB @ 115200</td>
+    <td>USB-TTL adapter (e.g. CP2102)</td>
+  </tr>
+  <tr>
+    <td><strong>JTAG Virtual Bridge</strong><br><code>jtag_load.tcl</code></td>
+    <td>8 MB (full SDRAM)</td>
+    <td>~30s for 64 KB</td>
+    <td>Quartus on Linux/Windows</td>
+  </tr>
+</table>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">9</span>Board Reference: OMDAZZ V3</h2>
+
+<table>
+  <tr><th>Resource</th><th>Detail</th></tr>
+  <tr><td>FPGA</td><td>Altera Cyclone IV EP4CE6E22C8N (6,272 LEs, 276 Kbit RAM, 2 PLLs)</td></tr>
+  <tr><td>SDRAM</td><td>Hynix HY57V641620ET-7 (8 MB, 16-bit, 143 MHz max)</td></tr>
+  <tr><td>Clock</td><td>50 MHz oscillator</td></tr>
+  <tr><td>Programmer</td><td>USB Blaster (on-board or external clone)</td></tr>
+  <tr><td>LEDs</td><td>4x active-low (accent anode), accent accent PIN_84..87</td></tr>
+  <tr><td>UART</td><td>MAX3232 level shifter, PIN_114 (TX), PIN_115 (RX)</td></tr>
+  <tr><td>Reset</td><td>PIN_25 (active-low, dedicated input)</td></tr>
+</table>
+
+<h3>Key Pin Assignments</h3>
+<pre><code># Clock & Reset
+PIN_23  &rarr; clk_50
+PIN_25  &rarr; rst_btn_n (active-low)
+
+# LEDs (active-low)
+PIN_84  &rarr; led[0]
+PIN_85  &rarr; led[1]
+PIN_86  &rarr; led[2]
+PIN_87  &rarr; led[3]
+
+# SDRAM (16 pins data + 12 addr + 2 bank + control)
+PIN_28..39,44..54 &rarr; sdram_dq[15:0]
+PIN_59..80        &rarr; sdram_addr[11:0]
+PIN_73,74         &rarr; sdram_ba[1:0]
+PIN_43            &rarr; sdram_clk</code></pre>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">10</span>Troubleshooting</h2>
+
+<h3>USB Blaster Not Detected</h3>
+<pre><code># Check if device appears in USB list
+system_profiler SPUSBDataType | grep -i blaster
+
+# Try detecting directly
+openFPGALoader --detect
+
+# On macOS 14+, no kext unload needed. If still not seen,
+# try a different USB port or hub.</code></pre>
+
+<h3>Synthesis Fails</h3>
+<ul>
+  <li><strong>"Error: Can't find design entity"</strong> &mdash; Check QSF file lists all .v files</li>
+  <li><strong>"Error: Pin already assigned"</strong> &mdash; Two signals on same pin (e.g., PIN_101 VGA conflict)</li>
+  <li><strong>LUT overflow</strong> &mdash; ROM program too large, reduce to &lt;256 words</li>
+</ul>
+
+<h3>LEDs Don't Respond</h3>
+<ul>
+  <li>LEDs are <strong>active-low</strong> on OMDAZZ &mdash; writing 0xF turns them ON (active-low inversion in top.v)</li>
+  <li>Check reset: PIN_25 must be high during normal operation</li>
+  <li>Verify PLL lock: if PLL doesn't lock, nothing runs</li>
+</ul>
+
+<h3>SDRAM Test Fails (LEDs = 0000)</h3>
+<ul>
+  <li>Check SDRAM clock phase (PLL c1 output, 50 MHz shifted)</li>
+  <li>Verify DQM pins are low during read/write (not masked)</li>
+  <li>Check CKE is high (SDRAM enabled)</li>
+  <li>Try single write+read first (simpler test)</li>
+</ul>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">11</span>SPI Master Peripheral (SD Card)</h2>
+
+<p>An SPI master peripheral was added for reading the Doom WAD file from an SD card.
+The controller uses SPI Mode 0 (CPOL=0, CPHA=0), MSB-first bit order, with a
+software-controlled chip-select pin and configurable clock divider.</p>
+
+<h3>MMIO Register Map</h3>
+
+<table>
+  <tr><th>Address</th><th>Register</th><th>Access</th><th>Description</th></tr>
+  <tr><td><code>0x4000_0040</code></td><td>DATA</td><td>R/W</td><td>Write: TX byte (starts transfer). Read: last received byte.</td></tr>
+  <tr><td><code>0x4000_0044</code></td><td>STATUS</td><td>R</td><td>Bit 0: busy (1 = transfer in progress)</td></tr>
+  <tr><td><code>0x4000_0048</code></td><td>CLKDIV</td><td>R/W</td><td>Clock divider: <code>f_spi = f_clk / (2 * (CLKDIV + 1))</code></td></tr>
+  <tr><td><code>0x4000_004C</code></td><td>CS</td><td>R/W</td><td>Bit 0: chip select (0 = asserted/active, 1 = deasserted)</td></tr>
+</table>
+
+<h3>Clock Configuration</h3>
+
+<table>
+  <tr><th>Phase</th><th>CLKDIV</th><th>SPI Clock</th><th>Notes</th></tr>
+  <tr><td>SD init (&lt;400 kHz)</td><td>62</td><td>~397 kHz</td><td>Required by SD spec for CMD0/CMD8</td></tr>
+  <tr><td>Data transfer</td><td>0</td><td>25 MHz</td><td>Max speed at 50 MHz system clock</td></tr>
+</table>
+
+<h3>Usage Pattern (C Pseudocode)</h3>
+
+<pre><code>#define SPI_DATA   (*(volatile uint32_t *)0x40000040)
+#define SPI_STATUS (*(volatile uint32_t *)0x40000044)
+#define SPI_CLKDIV (*(volatile uint32_t *)0x40000048)
+#define SPI_CS     (*(volatile uint32_t *)0x4000004C)
+
+SPI_CLKDIV = 62;        // ~397 kHz for SD init
+SPI_CS = 0;             // assert CS (active-low)
+SPI_DATA = 0xFF;        // send dummy byte
+while (SPI_STATUS & 1); // wait for transfer complete
+uint8_t rx = SPI_DATA;  // read received byte
+SPI_CS = 1;             // deassert CS</code></pre>
+
+<h3>Verification Status</h3>
+
+<div class="note success">
+<strong>Tested</strong><br>
+Loopback verified in full-chip simulation: CPU writes <code>0xA5</code>, reads back <code>0xA5</code>.
+</div>
+
+<div class="note warn">
+<strong>Pin assignments TBD</strong><br>
+SPI signals (MOSI, MISO, SCLK, CS) will be routed to the board's extension connector.
+Specific pin assignments to be determined during hardware wiring.
+</div>
+
+<footer>
+  risc-doom &middot; FPGA Bring-up Guide &middot; 2026
+</footer>
+
+</div>
+</body>
+</html>

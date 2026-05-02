@@ -1,8 +1,36 @@
+# macOS
 .DS_Store
+
+# Simulation artifacts
 *.vcd
+*.fst
+*.waveidx
 sim/tb_alu
 sim/tb_cpu
 sim/tb_suite
+sim/tb_divider
+sim/tb_bytelane
+sim/tb_sdram_model
+sim/tb_sdram_ctrl
+sim/tb_sdram_vp
+sim/tb_arbiter
+sim/tb_icache
+sim/tb_icache_vp
+sim/tb_routers
+sim/tb_integrated
+sim/tb_top_sdram
+sim/tb_loader
+sim/tb_loader_debug
+sim/tb_doom
+sim/tb_doom_mini
+sim/tb_vga
+sim/tb_spi_master
+sim/tb_wave_read
+sim/tb_wave_scenario
+sim/tb_wave_evict
+sim/tb_wave_icache
+
+# Quartus build artifacts
 quartus/db/
 quartus/incremental_db/
 quartus/output_files/
@@ -11,3 +39,20 @@ quartus/*.summary
 quartus/*.smsg
 quartus/*.jdi
 quartus/*.qws
+quartus/*.bak
+quartus/*.bak2
+quartus/*.tmp
+quartus/c5_pin_model_dump.txt
+
+# Compiled binaries
+a.out
+*.o
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Wave config
+rtl/.wavescope/

@@ -1,0 +1,69 @@
+# =============================================================================
+#  vga_scan.qsf — VGA pin discovery test
+#  Drives HS/VS/white on every candidate extension pin to find the right wiring.
+# =============================================================================
+
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY vga_scan_top
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
+
+set_global_assignment -name VERILOG_FILE ../rtl/vga_scan_top.v
+
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+
+# Allow dual-purpose configuration pins as regular I/O
+set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
+
+# Base board pins
+set_location_assignment PIN_23 -to clk_50
+set_location_assignment PIN_25 -to rst_btn_n
+
+set_location_assignment PIN_84 -to led[0]
+set_location_assignment PIN_85 -to led[1]
+set_location_assignment PIN_86 -to led[2]
+set_location_assignment PIN_87 -to led[3]
+
+# Candidate extension pins — every plausible VGA pin gets driven
+# (PIN_88-91 omitted — input-only on TQFP-144)
+set_location_assignment PIN_98  -to p98
+set_location_assignment PIN_99  -to p99
+set_location_assignment PIN_100 -to p100
+set_location_assignment PIN_101 -to p101
+set_location_assignment PIN_103 -to p103
+set_location_assignment PIN_104 -to p104
+set_location_assignment PIN_105 -to p105
+set_location_assignment PIN_106 -to p106
+set_location_assignment PIN_110 -to p110
+set_location_assignment PIN_111 -to p111
+set_location_assignment PIN_112 -to p112
+set_location_assignment PIN_113 -to p113
+set_location_assignment PIN_119 -to p119
+set_location_assignment PIN_120 -to p120
+set_location_assignment PIN_121 -to p121
+set_location_assignment PIN_124 -to p124
+set_location_assignment PIN_125 -to p125
+set_location_assignment PIN_126 -to p126
+set_location_assignment PIN_127 -to p127
+set_location_assignment PIN_128 -to p128
+set_location_assignment PIN_129 -to p129
+set_location_assignment PIN_132 -to p132
+set_location_assignment PIN_133 -to p133
+set_location_assignment PIN_135 -to p135
+set_location_assignment PIN_136 -to p136
+set_location_assignment PIN_137 -to p137
+set_location_assignment PIN_138 -to p138
+set_location_assignment PIN_141 -to p141
+set_location_assignment PIN_142 -to p142
+set_location_assignment PIN_143 -to p143
+set_location_assignment PIN_144 -to p144
+
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to clk_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to rst_btn_n
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to led[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to p*
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

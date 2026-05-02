@@ -38,7 +38,7 @@ module tb_routers;
     reg  [31:0] ir_cache_data;
     reg         ir_cache_ready;
 
-    imem_router u_imem_router (
+    imem_router u_imem_router (.clk(clk), .rst_n(rst_n),
         .cpu_addr    (ir_cpu_addr),
         .imem_data   (ir_imem_data),
         .imem_ready  (ir_imem_ready),

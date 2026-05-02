@@ -58,7 +58,7 @@ module tb_loader;
     wire [31:0] cache_addr, cache_data;
     wire        cache_ready;
 
-    imem_router u_imem_router (
+    imem_router u_imem_router (.clk(clk), .rst_n(rst_n),
         .cpu_addr    (imem_addr),
         .imem_data   (imem_data),
         .imem_ready  (imem_ready),

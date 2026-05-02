@@ -8,6 +8,7 @@
 
 RTL     := ../rtl/core
 MEM     := ../rtl/memory
+PERIPH  := ../rtl/peripherals
 IVFLAGS := -g2012 -Wall -D SIMULATION -I$(RTL)
 
 # Core source files (order matters for dependency-free compile)
@@ -182,8 +183,8 @@ top_sdram: tb_top_sdram
 	@echo "--- Running full system test (CPU + SDRAM) ---"
 	vvp tb_top_sdram
 
-tb_top_sdram: tb_top_sdram.v $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v
-	iverilog $(IVFLAGS) -o tb_top_sdram $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v tb_top_sdram.v
+tb_top_sdram: tb_top_sdram.v $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v $(PERIPH)/spi_master.v
+	iverilog $(IVFLAGS) -o tb_top_sdram $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(MEM)/imem_router.v $(MEM)/dmem_router.v $(MEM)/icache.v $(MEM)/sdram_arbiter.v $(MEM)/sdram_ctrl.v $(MEM)/sdram_model.v $(PERIPH)/spi_master.v tb_top_sdram.v
 
 # ------------------------------------------------------------------
 #  Bootloader test (UART RX -> SDRAM -> execute)
@@ -208,8 +209,6 @@ tb_loader: tb_loader.v $(CORE_SRC) $(MEM)/bram_rom_4k.v $(MEM)/bram_data_8k.v $(
 # ------------------------------------------------------------------
 #  VGA controller test
 # ------------------------------------------------------------------
-PERIPH  := ../rtl/peripherals
-
 vga: tb_vga
 	@echo "--- Running VGA controller test ---"
 	vvp tb_vga
@@ -219,6 +218,16 @@ tb_vga: tb_vga.v $(PERIPH)/vga_ctrl.v
 
 wave_vga: tb_vga
 	vvp tb_vga && gtkwave tb_vga.vcd &
+
+# ------------------------------------------------------------------
+#  SPI master test
+# ------------------------------------------------------------------
+spi: tb_spi_master
+	@echo "--- Running SPI master test ---"
+	vvp tb_spi_master
+
+tb_spi_master: tb_spi_master.v $(PERIPH)/spi_master.v
+	iverilog $(IVFLAGS) -o tb_spi_master $(PERIPH)/spi_master.v tb_spi_master.v
 
 # ------------------------------------------------------------------
 #  Waveform viewers (opens GTKWave)

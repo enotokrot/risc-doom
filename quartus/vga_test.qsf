@@ -1,0 +1,78 @@
+# =============================================================================
+#  vga_test.qsf — Minimal VGA aliveness test
+#
+#  Standalone bitstream: no CPU, no SDRAM, no UART. Just a free-running
+#  640x480 @ 60Hz color-bar pattern. Used to verify the VGA extension
+#  board wiring and monitor handshake.
+#
+#  Top entity:    vga_test_top   (rtl/vga_test_top.v)
+#  Synthesizes in ~15 seconds.
+# =============================================================================
+
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY vga_test_top
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
+
+set_global_assignment -name VERILOG_FILE ../rtl/vga_test_top.v
+
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+
+# ---------------------------------------------------------------------------
+#  Pin assignments — base board (verified from risc_doom.qsf)
+# ---------------------------------------------------------------------------
+set_location_assignment PIN_23 -to clk_50
+set_location_assignment PIN_25 -to rst_btn_n
+
+set_location_assignment PIN_84 -to led[0]
+set_location_assignment PIN_85 -to led[1]
+set_location_assignment PIN_86 -to led[2]
+set_location_assignment PIN_87 -to led[3]
+
+# ---------------------------------------------------------------------------
+#  VGA pins — extension board on P3 connector
+#  Pinout based on the typical OMDAZZ V3 daughter-board mapping. If the
+#  monitor shows nothing or wrong colors, swap to your board's actual
+#  pinout (extension boards from different vendors may differ).
+# ---------------------------------------------------------------------------
+# HSYNC / VSYNC
+set_location_assignment PIN_119 -to vga_hsync
+set_location_assignment PIN_120 -to vga_vsync
+
+# RED  (R2 = MSB = strongest weight on the R2R ladder)
+set_location_assignment PIN_121 -to vga_r[2]
+set_location_assignment PIN_124 -to vga_r[1]
+set_location_assignment PIN_125 -to vga_r[0]
+
+# GREEN
+set_location_assignment PIN_126 -to vga_g[2]
+set_location_assignment PIN_127 -to vga_g[1]
+set_location_assignment PIN_128 -to vga_g[0]
+
+# BLUE
+set_location_assignment PIN_129 -to vga_b[1]
+set_location_assignment PIN_132 -to vga_b[0]
+
+# ---------------------------------------------------------------------------
+#  I/O standards
+# ---------------------------------------------------------------------------
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to clk_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to rst_btn_n
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to led[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to vga_r[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to vga_g[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to vga_b[*]
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to vga_hsync
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to vga_vsync
+
+# Output registers on VGA pins (clean glitches)
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to vga_r[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to vga_g[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to vga_b[*]
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to vga_hsync
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to vga_vsync
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

@@ -1,0 +1,41 @@
+# =============================================================================
+#  vga_p3_scan.qsf — Targeted P3 pin scan for VGA HS discovery
+# =============================================================================
+
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY vga_p3_scan_top
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
+
+set_global_assignment -name VERILOG_FILE ../rtl/vga_p3_scan_top.v
+
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+
+set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
+
+# Base board pins
+set_location_assignment PIN_23 -to clk_50
+set_location_assignment PIN_25 -to rst_btn_n
+
+# P3 connector pins (all 12 output-capable)
+set_location_assignment PIN_84  -to p84
+set_location_assignment PIN_85  -to p85
+set_location_assignment PIN_86  -to p86
+set_location_assignment PIN_87  -to p87
+set_location_assignment PIN_98  -to p98
+set_location_assignment PIN_99  -to p99
+set_location_assignment PIN_100 -to p100
+set_location_assignment PIN_101 -to p101
+set_location_assignment PIN_103 -to p103
+set_location_assignment PIN_104 -to p104
+set_location_assignment PIN_105 -to p105
+set_location_assignment PIN_106 -to p106
+
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to clk_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to rst_btn_n
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to p*
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

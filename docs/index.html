@@ -56,10 +56,10 @@
   <h1>risc-doom</h1>
   <p class="sub">Complete documentation for an RV32IM CPU built from scratch on a Cyclone IV FPGA, with the goal of booting Doom.</p>
   <div class="stats">
-    <div class="stat"><span class="num">10</span><span class="label">Documents</span></div>
-    <div class="stat"><span class="num">7,000+</span><span class="label">Lines of docs</span></div>
-    <div class="stat"><span class="num">275</span><span class="label">Tests passing</span></div>
-    <div class="stat"><span class="num">8</span><span class="label">Bugs found &amp; fixed</span></div>
+    <div class="stat"><span class="num">12</span><span class="label">Documents</span></div>
+    <div class="stat"><span class="num">11,000+</span><span class="label">Lines of docs</span></div>
+    <div class="stat"><span class="num">212+</span><span class="label">Tests passing</span></div>
+    <div class="stat"><span class="num">9</span><span class="label">Bugs found &amp; fixed</span></div>
   </div>
 </div>
 
@@ -97,9 +97,21 @@
       </ol>
     </li>
     <li>
+      <strong>SPI / SD Card</strong>
+      <ol>
+        <li><a href="spi-verification.html">SPI Master Verification Plan</a> <span class="detail">— 9 VPs, Mode 0 timing, loopback, full-chip integration, SD protocol</span></li>
+      </ol>
+    </li>
+    <li>
+      <strong>FPGA Bring-up</strong>
+      <ol>
+        <li><a href="fpga-bringup.html">FPGA Bring-up Guide</a> <span class="detail">— synthesis toolchain, program loading, ROM approach, hardware test results</span></li>
+      </ol>
+    </li>
+    <li>
       <strong>Bug Reports</strong>
       <ol>
-        <li><a href="integration-bugs.html">Integration Bugs Post-mortem</a> <span class="detail">— 8 bugs found during Doom testing, root cause &amp; fix for each</span></li>
+        <li><a href="integration-bugs.html">Integration Bugs Post-mortem</a> <span class="detail">— 9 bugs found during integration testing, root cause &amp; fix for each</span></li>
       </ol>
     </li>
   </ol>
@@ -111,12 +123,12 @@
   <div class="cards">
     <a href="architecture.html" class="card">
       <h3>System Architecture</h3>
-      <p class="desc">The complete project overview. 5-stage RV32IM pipeline, memory map, SDRAM subsystem block diagram, I-cache design, boot sequence, Doom performance budget, and every design decision with alternatives considered.</p>
+      <p class="desc">The complete project overview. 5-stage RV32IM pipeline, memory map, SDRAM subsystem, I-cache, SPI/SD card, boot sequence, VGA, Doom performance budget, and every design decision with alternatives considered.</p>
       <div class="meta">
         <span class="tag spec">reference</span>
-        <span class="tag lines">1,200 lines</span>
-        <span class="tag lines">14 sections</span>
-        <span class="tag lines">8 SVG diagrams</span>
+        <span class="tag lines">1,400+ lines</span>
+        <span class="tag lines">15 sections</span>
+        <span class="tag lines">9 SVG diagrams</span>
       </div>
     </a>
   </div>
@@ -225,15 +237,50 @@
 
 <!-- ═══════════════════════════════════════════════════════════ -->
 <div class="chapter">
-  <h2><span>V</span>Bug Reports</h2>
+  <h2><span>V</span>SPI / SD Card</h2>
+  <div class="cards">
+    <a href="spi-verification.html" class="card">
+      <h3>SPI Master Verification Plan</h3>
+      <p class="desc">Tape-out quality verification: 9 VPs covering reset, clock divider, CS control, Mode 0 transfers, full-duplex loopback, back-to-back, MISO sync, full-chip integration, and SD card protocol. SVG timing diagrams, coverage gates.</p>
+      <div class="meta">
+        <span class="tag ver">verification</span>
+        <span class="tag lines">450+ lines</span>
+        <span class="tag lines">15 sections</span>
+        <span class="tag lines">26 tests</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>VI</span>FPGA Bring-up</h2>
+  <div class="cards">
+    <a href="fpga-bringup.html" class="card">
+      <h3>FPGA Bring-up Guide</h3>
+      <p class="desc">Complete workflow for running code on real hardware. macOS Docker synthesis, openFPGALoader programming, the LUT-ROM discovery, load_program.py iteration flow, and hardware verification results (LED tests, SDRAM proven).</p>
+      <div class="meta">
+        <span class="tag tut">tutorial</span>
+        <span class="tag spec">reference</span>
+        <span class="tag lines">310 lines</span>
+        <span class="tag lines">10 sections</span>
+        <span class="tag lines">1 SVG diagram</span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<div class="chapter">
+  <h2><span>VII</span>Bug Reports</h2>
   <div class="cards">
     <a href="integration-bugs.html" class="card">
       <h3>Integration Bugs Post-mortem</h3>
-      <p class="desc">8 bugs found during Doom-like workload testing. Each with the expected flow, actual flow (with SVG timing diagrams), root cause analysis, fix, and why 270 unit tests missed it.</p>
+      <p class="desc">9 bugs found during integration testing. Each with symptom, root cause analysis (with SVG timing diagrams), fix, and why unit tests missed it. Includes SDRAM, pipeline, and encoding bugs.</p>
       <div class="meta">
         <span class="tag bug">post-mortem</span>
-        <span class="tag lines">538 lines</span>
-        <span class="tag lines">10 sections</span>
+        <span class="tag lines">600+ lines</span>
+        <span class="tag lines">11 sections</span>
         <span class="tag lines">3 SVG diagrams</span>
       </div>
     </a>
@@ -244,7 +291,7 @@
 <hr>
 
 <div class="chapter">
-  <h2><span>VI</span>Reading Order</h2>
+  <h2><span>VIII</span>Reading Order</h2>
   <div style="padding:0 10px">
     <p style="color:var(--muted);font-size:14px">If you're new to the project, read in this order:</p>
     <ol style="color:var(--text);font-size:14px;line-height:2">
@@ -254,18 +301,20 @@
       <li><a href="cache-tutorial.html" style="color:var(--accent-2);text-decoration:none">Cache Tutorial</a> — learn how caches work</li>
       <li><a href="integration-tutorial.html" style="color:var(--accent-2);text-decoration:none">Integration Tutorial</a> — how everything connects</li>
       <li><a href="integration-bugs.html" style="color:var(--accent-2);text-decoration:none">Integration Bugs</a> — learn from the mistakes</li>
+      <li><a href="fpga-bringup.html" style="color:var(--accent-2);text-decoration:none">FPGA Bring-up Guide</a> — get code running on real hardware</li>
     </ol>
     <p style="color:var(--muted);font-size:14px;margin-top:16px">For verification engineers, also read:</p>
-    <ol start="7" style="color:var(--text);font-size:14px;line-height:2">
+    <ol start="8" style="color:var(--text);font-size:14px;line-height:2">
       <li><a href="sdram-verification.html" style="color:var(--accent-2);text-decoration:none">SDRAM Verification Plan</a></li>
       <li><a href="icache-verification.html" style="color:var(--accent-2);text-decoration:none">I-Cache Verification Plan</a></li>
       <li><a href="integration-verification.html" style="color:var(--accent-2);text-decoration:none">Integration Verification Plan</a></li>
+      <li><a href="spi-verification.html" style="color:var(--accent-2);text-decoration:none">SPI Master Verification Plan</a></li>
     </ol>
   </div>
 </div>
 
 <footer>
-  risc-doom documentation · 10 documents · 7,420 lines · 2026
+  risc-doom documentation · 12 documents · 11,000+ lines · 2026
 </footer>
 
 </div>

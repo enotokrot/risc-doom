@@ -76,27 +76,41 @@ brightness    = <span class="num">192</span>           <span class="cmt">// ~75%
 <!-- ═══════════════════════════════════════════════════════ -->
 <h2>The program — instruction by instruction</h2>
 
+<h3>Boot ROM (0x0000_0000) — trampoline to SDRAM</h3>
+
 <table>
-<tr><th>Addr</th><th>Hex</th><th>Assembly</th><th>What it does</th><th>Cache line</th></tr>
-<tr><td class="mono">0x0000</td><td class="mono">200200B7</td><td><code>LUI x1, 0x20020</code></td><td><span class="reg">x1</span> = 0x2002_0000 (texture base)</td><td rowspan="4" style="background:#1a2230;color:#60a5fa;text-align:center;font-size:11px">Line 0<br>0x0000–0x000F</td></tr>
-<tr><td class="mono">0x0004</td><td class="mono">20010137</td><td><code>LUI x2, 0x20010</code></td><td><span class="reg">x2</span> = 0x2001_0000 (framebuffer base)</td></tr>
-<tr><td class="mono">0x0008</td><td class="mono">0C000313</td><td><code>ADDI x6, x0, 192</code></td><td><span class="reg">x6</span> = 192 (brightness factor)</td></tr>
-<tr><td class="mono">0x000C</td><td class="mono">00000213</td><td><code>ADDI x4, x0, 0</code></td><td><span class="reg">x4</span> = 0 (row counter)</td></tr>
-<tr style="border-top:2px solid var(--border)"><td class="mono">0x0010</td><td class="mono">00400693</td><td><code>ADDI x13, x0, 4</code></td><td><span class="reg">x13</span> = 4 (loop limit)</td><td rowspan="4" style="background:#0e2418;color:#6ee7b7;text-align:center;font-size:11px">Line 1<br>0x0010–0x001F</td></tr>
-<tr><td class="mono">0x0014</td><td class="mono">004081B3</td><td><code>ADD x3, x1, x4</code></td><td>← <strong>LOOP START</strong><br><span class="reg">x3</span> = tex_base + row</td></tr>
-<tr><td class="mono">0x0018</td><td class="mono">0001C283</td><td><code>LBU x5, 0(x3)</code></td><td><span class="sdram">■ SDRAM READ</span> texture byte → <span class="reg">x5</span><br>Pipeline stalls ~10 cycles</td></tr>
-<tr><td class="mono">0x001C</td><td class="mono">026283B3</td><td><code>MUL x7, x5, x6</code></td><td><span class="reg">x7</span> = pixel × brightness (32-bit)</td></tr>
-<tr style="border-top:2px solid var(--border)"><td class="mono">0x0020</td><td class="mono">0083D293</td><td><code>SRLI x5, x7, 8</code></td><td><span class="reg">x5</span> = x7 >> 8 (take upper byte = result)</td><td rowspan="4" style="background:#2a1f10;color:#fbbf24;text-align:center;font-size:11px">Line 2<br>0x0020–0x002F</td></tr>
-<tr><td class="mono">0x0024</td><td class="mono">004101B3</td><td><code>ADD x3, x2, x4</code></td><td><span class="reg">x3</span> = fb_base + row</td></tr>
-<tr><td class="mono">0x0028</td><td class="mono">00518023</td><td><code>SB x5, 0(x3)</code></td><td><span class="sdram">■ SDRAM WRITE</span> pixel to framebuffer<br>Pipeline stalls ~10 cycles</td></tr>
-<tr><td class="mono">0x002C</td><td class="mono">00120213</td><td><code>ADDI x4, x4, 1</code></td><td><span class="reg">x4</span>++ (row counter)</td></tr>
-<tr style="border-top:2px solid var(--border)"><td class="mono">0x0030</td><td class="mono">FED212E3</td><td><code>BNE x4, x13, -28</code></td><td>If row ≠ 4 → jump back to 0x0014<br>2-cycle branch penalty if taken</td><td rowspan="4" style="background:#2a1010;color:#f87171;text-align:center;font-size:11px">Line 3<br>0x0030–0x003F</td></tr>
-<tr><td class="mono">0x0034</td><td class="mono">00000513</td><td><code>ADDI x10, x0, 0</code></td><td><span class="reg">x10</span> = 0 (PASS exit code)</td></tr>
-<tr><td class="mono">0x0038</td><td class="mono">05D00893</td><td><code>ADDI x17, x0, 93</code></td><td><span class="reg">x17</span> = 93 (exit syscall)</td></tr>
-<tr><td class="mono">0x003C</td><td class="mono">00000073</td><td><code>ECALL</code></td><td>Halt CPU → test checks x10=0</td></tr>
+<tr><th>Addr</th><th>Hex</th><th>Assembly</th><th>What it does</th><th>Source</th></tr>
+<tr><td class="mono">0x0000_0000</td><td class="mono">200000B7</td><td><code>LUI x1, 0x20000</code></td><td><span class="reg">x1</span> = 0x2000_0000 (SDRAM base)</td><td rowspan="2" style="background:#1a1a30;color:#c084fc;text-align:center;font-size:11px">Boot ROM<br>(BRAM)</td></tr>
+<tr><td class="mono">0x0000_0004</td><td class="mono">00008067</td><td><code>JALR x0, x1, 0</code></td><td>Jump to 0x2000_0000<br>Link addr discarded (x0)</td></tr>
 </table>
 
-<p class="note"><strong>4 cache lines.</strong> The I-cache has 16-byte lines (4 words each). This program spans 4 lines. Each line causes a cold miss on first access (~25 cycles), then hits for free on re-access (loop iterations 2, 3, 4).</p>
+<p class="note"><strong>The trampoline.</strong> The boot ROM is only 2 instructions. <code>LUI</code> loads the SDRAM base address into x1, then <code>JALR</code> jumps to it. This is how the PC goes from 0x0000_xxxx to 0x2000_xxxx. The ROM runs from BRAM (zero wait states), so these execute instantly. After the JALR, the imem_router switches from boot ROM to I-cache for all subsequent fetches.</p>
+
+<h3>SDRAM program (0x2000_0000) — the Doom column renderer</h3>
+
+<table>
+<tr><th>Addr</th><th>Hex</th><th>Assembly</th><th>What it does</th><th>Cache line</th></tr>
+<tr><td class="mono">0x2000_0000</td><td class="mono">200200B7</td><td><code>LUI x1, 0x20020</code></td><td><span class="reg">x1</span> = 0x2002_0000 (texture base)</td><td rowspan="4" style="background:#1a2230;color:#60a5fa;text-align:center;font-size:11px">Line 0<br>0x..00–0x..0F</td></tr>
+<tr><td class="mono">0x2000_0004</td><td class="mono">20010137</td><td><code>LUI x2, 0x20010</code></td><td><span class="reg">x2</span> = 0x2001_0000 (framebuffer base)</td></tr>
+<tr><td class="mono">0x2000_0008</td><td class="mono">0C000313</td><td><code>ADDI x6, x0, 192</code></td><td><span class="reg">x6</span> = 192 (brightness factor)</td></tr>
+<tr><td class="mono">0x2000_000C</td><td class="mono">00000213</td><td><code>ADDI x4, x0, 0</code></td><td><span class="reg">x4</span> = 0 (row counter)</td></tr>
+<tr style="border-top:2px solid var(--border)"><td class="mono">0x2000_0010</td><td class="mono">00400693</td><td><code>ADDI x13, x0, 4</code></td><td><span class="reg">x13</span> = 4 (loop limit)</td><td rowspan="4" style="background:#0e2418;color:#6ee7b7;text-align:center;font-size:11px">Line 1<br>0x..10–0x..1F</td></tr>
+<tr><td class="mono">0x2000_0014</td><td class="mono">004081B3</td><td><code>ADD x3, x1, x4</code></td><td>← <strong>LOOP START</strong><br><span class="reg">x3</span> = tex_base + row</td></tr>
+<tr><td class="mono">0x2000_0018</td><td class="mono">0001C283</td><td><code>LBU x5, 0(x3)</code></td><td><span class="sdram">■ SDRAM READ</span> texture byte → <span class="reg">x5</span><br>Pipeline stalls ~10 cycles</td></tr>
+<tr><td class="mono">0x2000_001C</td><td class="mono">026283B3</td><td><code>MUL x7, x5, x6</code></td><td><span class="reg">x7</span> = pixel × brightness (32-bit)</td></tr>
+<tr style="border-top:2px solid var(--border)"><td class="mono">0x2000_0020</td><td class="mono">0083D293</td><td><code>SRLI x5, x7, 8</code></td><td><span class="reg">x5</span> = x7 >> 8 (take upper byte = result)</td><td rowspan="4" style="background:#2a1f10;color:#fbbf24;text-align:center;font-size:11px">Line 2<br>0x..20–0x..2F</td></tr>
+<tr><td class="mono">0x2000_0024</td><td class="mono">004101B3</td><td><code>ADD x3, x2, x4</code></td><td><span class="reg">x3</span> = fb_base + row</td></tr>
+<tr><td class="mono">0x2000_0028</td><td class="mono">00518023</td><td><code>SB x5, 0(x3)</code></td><td><span class="sdram">■ SDRAM WRITE</span> pixel to framebuffer<br>Pipeline stalls ~10 cycles</td></tr>
+<tr><td class="mono">0x2000_002C</td><td class="mono">00120213</td><td><code>ADDI x4, x4, 1</code></td><td><span class="reg">x4</span>++ (row counter)</td></tr>
+<tr style="border-top:2px solid var(--border)"><td class="mono">0x2000_0030</td><td class="mono">FED212E3</td><td><code>BNE x4, x13, -28</code></td><td>If row ≠ 4 → jump back to 0x2000_0014<br>2-cycle branch penalty if taken</td><td rowspan="4" style="background:#2a1010;color:#f87171;text-align:center;font-size:11px">Line 3<br>0x..30–0x..3F</td></tr>
+<tr><td class="mono">0x2000_0034</td><td class="mono">00000513</td><td><code>ADDI x10, x0, 0</code></td><td><span class="reg">x10</span> = 0 (PASS exit code)</td></tr>
+<tr><td class="mono">0x2000_0038</td><td class="mono">05D00893</td><td><code>ADDI x17, x0, 93</code></td><td><span class="reg">x17</span> = 93 (exit syscall)</td></tr>
+<tr><td class="mono">0x2000_003C</td><td class="mono">00000073</td><td><code>ECALL</code></td><td>Halt CPU → test checks x10=0</td></tr>
+</table>
+
+<p class="note"><strong>Boot sequence:</strong> PC starts at 0x0000_0000 (boot ROM in BRAM, zero wait states) → LUI+JALR trampoline → PC jumps to 0x2000_0000 (SDRAM, served via I-cache). The imem_router handles the address switch: ROM for 0x0000_xxxx, I-cache for 0x2000_xxxx.</p>
+
+<p class="note"><strong>4 cache lines.</strong> The I-cache has 16-byte lines (4 words each). The SDRAM program spans 4 lines. Each line causes a cold miss on first access (~25 cycles), then hits for free on re-access (loop iterations 2, 3, 4).</p>
 
 <!-- ═══════════════════════════════════════════════════════ -->
 <h2>Register usage</h2>
@@ -139,15 +153,15 @@ brightness    = <span class="num">192</span>           <span class="cmt">// ~75%
 </ul>
 
 <h3><span class="phase ph-exec">PHASE 4</span> Setup instructions execute (cycles ~10,330 – ~10,340)</h3>
-<p>Instructions 0x0000–0x000C execute at full speed — all register-immediate, no memory access, no stalls.</p>
-<p><strong>Watch:</strong> <code>dbg_pc</code> advances: 0000 → 0004 → 0008 → 000C. All within cache line 0 (hit). <code>imem_ready = 1</code>, <code>dmem_ready = 1</code>.</p>
+<p>Instructions 0x2000_0000–0x2000_000C execute at full speed — all register-immediate, no memory access, no stalls.</p>
+<p><strong>Watch:</strong> <code>dbg_pc</code> advances: 0x2000_0000 → 0004 → 0008 → 000C. All within cache line 0 (hit). <code>imem_ready = 1</code>, <code>dmem_ready = 1</code>.</p>
 
 <h3><span class="phase ph-stall">PHASE 5</span> I-cache cold miss — line 1 (cycles ~10,340 – ~10,365)</h3>
 <p>PC reaches <code>0x2000_0010</code> — first instruction of cache line 1. Another cold miss, another ~25-cycle refill.</p>
 <p><strong>Watch:</strong> Same pattern as Phase 3 but for line 1.</p>
 
 <h3><span class="phase ph-exec">PHASE 6</span> Loop iteration 1: ADD + LBU (texture read)</h3>
-<p>PC at <code>0x0014</code>: <code>ADD x3, x1, x4</code> computes texture pointer. Then <code>0x0018</code>: <code>LBU x5, 0(x3)</code> — <strong>first SDRAM data read</strong>.</p>
+<p>PC at <code>0x2000_0014</code>: <code>ADD x3, x1, x4</code> computes texture pointer. Then <code>0x2000_0018</code>: <code>LBU x5, 0(x3)</code> — <strong>first SDRAM data read</strong>.</p>
 <p><strong>Watch:</strong></p>
 <ul>
 <li><code>dmem_addr</code> = <code>0x2002_0000</code> (texture byte 0)</li>
@@ -160,7 +174,7 @@ brightness    = <span class="num">192</span>           <span class="cmt">// ~75%
 
 <h3><span class="phase ph-exec">PHASE 7</span> MUL + SRLI (fixed-point brightness)</h3>
 <p><code>MUL x7, x5, x6</code>: x7 = 100 × 192 = 19200 = 0x4B00. Then <code>SRLI x5, x7, 8</code>: x5 = 19200 >> 8 = 75 = 0x4B.</p>
-<p><strong>Watch:</strong> These execute in 1 cycle each (MUL is combinational in our ALU). But there may be an I-cache miss here — <code>0x0020</code> is on cache line 2 (first time accessing it).</p>
+<p><strong>Watch:</strong> These execute in 1 cycle each (MUL is combinational in our ALU). But there may be an I-cache miss here — <code>0x2000_0020</code> is on cache line 2 (first time accessing it).</p>
 
 <h3><span class="phase ph-stall">PHASE 8</span> SB — framebuffer write</h3>
 <p><code>SB x5, 0(x3)</code> stores the brightness-adjusted pixel (75) to SDRAM framebuffer at <code>0x2001_0000</code>.</p>
@@ -174,8 +188,8 @@ brightness    = <span class="num">192</span>           <span class="cmt">// ~75%
 </ul>
 
 <h3><span class="phase ph-exec">PHASE 9</span> ADDI + BNE (loop control)</h3>
-<p><code>ADDI x4, x4, 1</code>: row counter becomes 1. <code>BNE x4, x13, -28</code>: 1 ≠ 4 → branch taken → PC jumps back to <code>0x0014</code>.</p>
-<p><strong>Watch:</strong> <code>dbg_pc</code> jumps from <code>0x0030</code> back to <code>0x0014</code>. 2-cycle branch penalty (two instructions flushed from pipeline).</p>
+<p><code>ADDI x4, x4, 1</code>: row counter becomes 1. <code>BNE x4, x13, -28</code>: 1 ≠ 4 → branch taken → PC jumps back to <code>0x2000_0014</code>.</p>
+<p><strong>Watch:</strong> <code>dbg_pc</code> jumps from <code>0x2000_0030</code> back to <code>0x2000_0014</code>. 2-cycle branch penalty (two instructions flushed from pipeline).</p>
 
 <h3><span class="phase ph-exec">PHASE 10</span> Iterations 2, 3, 4 — much faster!</h3>
 <p>The key insight: <strong>all I-cache lines are now warm</strong>. Lines 0-3 were filled during the first iteration. Iterations 2-4 hit the cache on every instruction fetch — zero I-cache stalls.</p>

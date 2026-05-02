@@ -293,7 +293,7 @@
 <div class="layout">
 <aside>
   <h1>risc-doom</h1>
-  <span class="tag">Architecture · v0.2</span>
+  <span class="tag">Architecture · v0.3</span>
   <ol>
     <li><a href="#overview">Overview & goals</a></li>
     <li><a href="#hardware">Target hardware</a></li>
@@ -305,6 +305,7 @@
     <li><a href="#sdram">SDRAM subsystem</a></li>
     <li><a href="#icache">Instruction cache</a></li>
     <li><a href="#boot">Boot & UART loader</a></li>
+    <li><a href="#spi">SPI master</a></li>
     <li><a href="#doom">Doom considerations</a></li>
     <li><a href="#perf">Performance budget</a></li>
     <li><a href="#testing">Build & test flow</a></li>
@@ -322,8 +323,8 @@
     <span class="badge">5-stage in-order</span>
     <span class="badge">EP4CE6E22C8</span>
     <span class="badge">50 MHz</span>
-    <span class="badge muted">48/48 tests passing</span>
-    <span class="badge warn">SDRAM &amp; cache: planned</span>
+    <span class="badge muted">212+ tests passing</span>
+    <span class="badge">SDRAM &amp; cache: done</span>
   </div>
 </div>
 
@@ -339,12 +340,13 @@
     <tr><th>Subsystem</th><th>Status</th><th>Notes</th></tr>
     <tr><td>RV32I core</td><td><span class="badge">done</span></td><td>5 stages, forwarding, hazards, branches</td></tr>
     <tr><td>RV32M extension</td><td><span class="badge">done</span></td><td>MUL/MULH/DIV/REM with all spec edge cases</td></tr>
-    <tr><td>Test suite</td><td><span class="badge">done</span></td><td>48 hand-assembled tests + 13 byte-lane tests</td></tr>
+    <tr><td>Test suite</td><td><span class="badge">done</span></td><td>212+ tests across all subsystems</td></tr>
     <tr><td>BRAM (boot ROM, data)</td><td><span class="badge">done</span></td><td>Byte-enable, dual-port, fits in M9K</td></tr>
-    <tr><td>UART TX</td><td><span class="badge">done</span></td><td>8N1, fixed baud, polling-only</td></tr>
-    <tr><td>SDRAM controller</td><td><span class="badge warn">design</span></td><td>This document — current milestone</td></tr>
-    <tr><td>I-cache (4 KB)</td><td><span class="badge warn">design</span></td><td>Direct-mapped, burst refill</td></tr>
-    <tr><td>UART loader stub</td><td><span class="badge warn">design</span></td><td>BRAM-resident bootloader</td></tr>
+    <tr><td>UART TX/RX</td><td><span class="badge">done</span></td><td>8N1, fixed baud, polling-only</td></tr>
+    <tr><td>SDRAM controller</td><td><span class="badge">done</span></td><td>Close-page, CL=2, auto-refresh</td></tr>
+    <tr><td>I-cache (4 KB)</td><td><span class="badge">done</span></td><td>Direct-mapped, burst refill</td></tr>
+    <tr><td>UART loader stub</td><td><span class="badge">done</span></td><td>BRAM-resident bootloader, 5/5 tests</td></tr>
+    <tr><td>SPI master</td><td><span class="badge">done</span></td><td>Mode 0, 8-bit, SD card access</td></tr>
     <tr><td>VGA controller</td><td><span class="badge muted">future</span></td><td>320×200 @ 70 Hz, palette indexed</td></tr>
     <tr><td>SNES input</td><td><span class="badge muted">future</span></td><td>3-wire shift register</td></tr>
     <tr><td>I²S audio</td><td><span class="badge muted">future</span></td><td>PCM5102A DAC</td></tr>
@@ -363,7 +365,7 @@
     <tr><td>Embedded memory (M9K)</td><td class="mono">270 Kb raw / 240 Kb usable</td><td>30 blocks × 9 Kbit; ~30 KB usable for byte-organised RAM (the 9th bit per byte is parity, reserved)</td></tr>
     <tr><td>18×18 multipliers</td><td class="mono">15</td><td>Used by RV32M MUL</td></tr>
     <tr><td>PLLs</td><td class="mono">2</td><td>One for CPU/SDRAM, one for VGA pixel clock</td></tr>
-    <tr><td>I/O pins</td><td class="mono">91</td><td>SDRAM, VGA, UART, GPIO, SNES, audio</td></tr>
+    <tr><td>I/O pins</td><td class="mono">91</td><td>SDRAM, VGA, UART, GPIO, SPI/SD, SNES, audio</td></tr>
     <tr><td>SDRAM (off-chip)</td><td class="mono">Hynix HY57V641620ET-7 — 8 MB</td><td>SDR SDRAM, 4 banks × 4096 rows × 256 cols × 16 bits, CL=2 @ 100 MHz</td></tr>
   </table>
 
@@ -419,7 +421,7 @@
       <!-- MMIO -->
       <rect class="box" x="460" y="150" width="180" height="60" rx="6"/>
       <text x="550" y="178" text-anchor="middle" class="ttl">MMIO peripherals</text>
-      <text x="550" y="196" text-anchor="middle" class="lbl">UART · GPIO · TIMER · I²S</text>
+      <text x="550" y="196" text-anchor="middle" class="lbl">UART · GPIO · TIMER · SPI · I²S</text>
 
       <!-- Arbiter -->
       <rect class="box-warn" x="380" y="340" width="240" height="60" rx="6"/>
@@ -471,7 +473,8 @@
     <tr><td>0x0000_0000–0x0000_0FFF</td><td>BRAM boot ROM</td><td class="mono">0 cycle</td><td>no</td></tr>
     <tr><td>0x0001_0000–0x0001_1FFF</td><td>BRAM data</td><td class="mono">0 cycle</td><td>no</td></tr>
     <tr><td>0x2000_0000–0x207F_FFFF</td><td>SDRAM (cached for I, raw for D)</td><td class="mono">1 (I-hit) / 10 (D / I-miss avg)</td><td>yes</td></tr>
-    <tr><td>0x4000_xxxx</td><td>MMIO peripherals</td><td class="mono">0 cycle</td><td>no</td></tr>
+    <tr><td>0x4000_0000–0x4000_003F</td><td>MMIO (UART, GPIO, Timer)</td><td class="mono">0 cycle</td><td>no</td></tr>
+    <tr><td>0x4000_0040–0x4000_004C</td><td>SPI master (DATA, STATUS, CLKDIV, CS)</td><td class="mono">0 cycle</td><td>no</td></tr>
   </table>
 </section>
 
@@ -715,8 +718,9 @@ addi x1,x0,256:
 
       <rect fill="none" stroke="#5a6373" stroke-dasharray="2 4" x="220" y="252" width="260" height="20"/>
 
-      <rect class="box" x="220" y="282" width="260" height="38" rx="4"/>
-      <text x="350" y="307" text-anchor="middle" class="ttl">MMIO · UART · GPIO · TIMER · I²S</text>
+      <rect class="box" x="220" y="282" width="260" height="50" rx="4"/>
+      <text x="350" y="302" text-anchor="middle" class="ttl">MMIO · UART · GPIO · TIMER · SPI · I²S</text>
+      <text x="350" y="318" text-anchor="middle" class="lbl">SPI @ 0x40–0x4C for SD card</text>
       <text x="200" y="302" text-anchor="end"   class="lbl">0x4000_0000</text>
       <text x="500" y="302" class="lbl">async, no stall</text>
 
@@ -1019,7 +1023,7 @@ addi x1,x0,256:
     <li>Once Doom is running, code is read-only. Doom doesn't self-modify. The I-cache never sees a write through it.</li>
     <li>The framebuffer in SDRAM is written by D-side stores; the VGA controller reads it independently (no CPU read of the framebuffer through the I-cache).</li>
   </ul>
-  <p>If we ever wanted to JIT or hot-reload code, we'd add an explicit cache-flush MMIO register (<code>0x4000_0040</code> reserved). For now, no flush is needed.</p>
+  <p>If we ever wanted to JIT or hot-reload code, we'd add an explicit cache-flush MMIO register (<code>0x4000_0050</code> reserved). For now, no flush is needed.</p>
 </section>
 
 <!-- ════════════════════════════════════════════════════════════ -->
@@ -1064,8 +1068,89 @@ $ <span class="kw">./push_program.py</span> doom.bin /dev/tty.usbserial
 </section>
 
 <!-- ════════════════════════════════════════════════════════════ -->
+<section id="spi">
+  <h2><span class="num">11</span>SPI master</h2>
+  <p class="lede">A minimal SPI controller for reading the Doom WAD file from an SD card into SDRAM.</p>
+
+  <h3>Purpose</h3>
+  <p>The shareware <code>doom1.wad</code> is ~4 MB. Loading it over UART at 115200 baud would take over 5 minutes. An SD card connected via SPI provides much faster bulk transfer and keeps the WAD on removable media, independent of the FPGA bitstream. Software reads the SD card's FAT16/32 filesystem and copies the WAD into SDRAM before starting the game.</p>
+
+  <h3>MMIO registers</h3>
+  <table>
+    <tr><th>Address</th><th>Name</th><th>R/W</th><th>Description</th></tr>
+    <tr><td class="mono">0x4000_0040</td><td class="mono">SPI_DATA</td><td>R/W</td><td>Write: load TX byte and start transfer. Read: last received byte (MISO capture).</td></tr>
+    <tr><td class="mono">0x4000_0044</td><td class="mono">SPI_STATUS</td><td>R</td><td>Bit 0: <code>busy</code> (1 = transfer in progress). Software polls until clear before next byte.</td></tr>
+    <tr><td class="mono">0x4000_0048</td><td class="mono">SPI_CLKDIV</td><td>R/W</td><td>Clock divider: <code>spi_clk = 50 MHz / (2 * (div + 1))</code>. Default <code>div = 62</code> gives ~397 kHz for SD init; software lowers to <code>div = 0</code> (25 MHz) after CMD0/CMD8 init sequence.</td></tr>
+    <tr><td class="mono">0x4000_004C</td><td class="mono">SPI_CS</td><td>R/W</td><td>Bit 0: directly drives the active-low <code>SD_CS_n</code> pin. Software-controlled for SD card select/deselect.</td></tr>
+  </table>
+
+  <h3>Protocol details</h3>
+  <ul>
+    <li><strong>Mode 0</strong> (CPOL=0, CPHA=0): clock idles low, data sampled on rising edge, shifted out on falling edge.</li>
+    <li><strong>MSB-first</strong>, 8-bit transfers — matches SD card SPI mode natively.</li>
+    <li>Full-duplex: every write to <code>SPI_DATA</code> simultaneously clocks 8 bits out (MOSI) and 8 bits in (MISO). To receive a byte, write <code>0xFF</code> and read the result.</li>
+    <li><strong>2-FF MISO synchroniser</strong>: the MISO input passes through a two-flip-flop chain clocked at 50 MHz before reaching the shift register. This eliminates metastability from the asynchronous SD card output.</li>
+  </ul>
+
+  <h3>Clock configuration</h3>
+  <table>
+    <tr><th>Phase</th><th>div</th><th>SPI clock</th><th>Purpose</th></tr>
+    <tr><td>SD init (CMD0–CMD8)</td><td class="mono">62</td><td class="mono">~397 kHz</td><td>SD spec requires &le;400 kHz during identification</td></tr>
+    <tr><td>Bulk transfer</td><td class="mono">0</td><td class="mono">25 MHz</td><td>Maximum speed (50 MHz / 2); well within SD SPI limits</td></tr>
+  </table>
+
+  <h3>Resource estimate</h3>
+  <p>The SPI master is intentionally simple: an 8-bit shift register, a 3-bit bit counter, a clock divider counter, and the 2-FF synchroniser. Total: <strong>~40 LEs</strong> — less than 1% of the EP4CE6's 6,272 LEs. No M9K blocks used.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 200" width="720" height="200" xmlns="http://www.w3.org/2000/svg">
+      <!-- CPU side -->
+      <rect class="box-accent" x="20" y="60" width="160" height="80" rx="6"/>
+      <text x="100" y="85" text-anchor="middle" class="ttl">CPU (D-router)</text>
+      <text x="100" y="105" text-anchor="middle" class="lbl">MMIO writes/reads</text>
+      <text x="100" y="120" text-anchor="middle" class="lbl">0x4000_0040–4C</text>
+
+      <!-- SPI master -->
+      <rect class="box-warn" x="240" y="40" width="200" height="120" rx="6"/>
+      <text x="340" y="65" text-anchor="middle" class="ttl">spi_master</text>
+      <text x="340" y="85" text-anchor="middle" class="lbl">8-bit shift reg</text>
+      <text x="340" y="100" text-anchor="middle" class="lbl">clock divider</text>
+      <text x="340" y="115" text-anchor="middle" class="lbl">2-FF MISO sync</text>
+      <text x="340" y="130" text-anchor="middle" class="lbl">~40 LEs</text>
+
+      <!-- SD card -->
+      <rect class="box" x="520" y="60" width="160" height="80" rx="6"/>
+      <text x="600" y="85" text-anchor="middle" class="ttl">SD card</text>
+      <text x="600" y="105" text-anchor="middle" class="lbl">FAT16/32</text>
+      <text x="600" y="120" text-anchor="middle" class="lbl">doom1.wad ~4 MB</text>
+
+      <!-- Arrows -->
+      <path class="arrow" d="M180 90 L240 90"/>
+      <text x="210" y="82" text-anchor="middle" class="lbl">bus</text>
+      <path class="arrow" d="M440 80 L520 80"/>
+      <text x="480" y="72" text-anchor="middle" class="lbl">MOSI</text>
+      <path class="arrow" d="M520 100 L440 100"/>
+      <text x="480" y="118" text-anchor="middle" class="lbl">MISO</text>
+      <path class="arrow" d="M440 120 L520 120"/>
+      <text x="480" y="138" text-anchor="middle" class="lbl">SCK/CS</text>
+    </svg>
+    <div class="caption">Figure 8 — SPI master block diagram. The CPU accesses four MMIO registers; the SPI master drives the SD card's SPI bus.</div>
+  </div>
+
+  <h3>Software flow for WAD loading</h3>
+  <ol>
+    <li>Bootloader initialises SPI at ~400 kHz, sends CMD0 (GO_IDLE) with CS asserted.</li>
+    <li>Sends CMD8, ACMD41 sequence to initialise SD card in SPI mode.</li>
+    <li>Switches clock to 25 MHz (<code>SPI_CLKDIV = 0</code>).</li>
+    <li>Reads FAT16/32 boot sector, locates <code>DOOM1.WAD</code> in root directory.</li>
+    <li>Streams WAD data cluster-by-cluster into SDRAM via CMD17/CMD18 (single/multi block read).</li>
+    <li>~4 MB at 25 MHz SPI = ~1.3 seconds transfer time.</li>
+  </ol>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
 <section id="doom">
-  <h2><span class="num">11</span>Doom considerations</h2>
+  <h2><span class="num">12</span>Doom considerations</h2>
   <p class="lede">What does Doom actually need to run, and where will it hurt?</p>
 
   <h3>Memory layout for doomgeneric on RV32IM</h3>
@@ -1076,7 +1161,7 @@ $ <span class="kw">./push_program.py</span> doom.bin /dev/tty.usbserial
     <tr><td>.data (init globals)</td><td>SDRAM</td><td>~30 KB</td><td>Loaded by loader</td></tr>
     <tr><td>.bss (zero-init globals)</td><td>SDRAM</td><td>~80 KB</td><td>Cleared by crt0 stub</td></tr>
     <tr><td>Z_Init heap (Doom alloc)</td><td>SDRAM</td><td>~6 MB</td><td>Configurable</td></tr>
-    <tr><td>WAD file (loaded into RAM)</td><td>SDRAM</td><td>~4 MB (shareware)</td><td>shareware doom1.wad</td></tr>
+    <tr><td>WAD file (loaded from SD via SPI)</td><td>SDRAM</td><td>~4 MB (shareware)</td><td>shareware doom1.wad, read from FAT16/32 SD card</td></tr>
     <tr><td>Framebuffer (320×200×8bpp)</td><td>SDRAM 0x205F_0000</td><td>64 KB</td><td>VGA reads, CPU writes</td></tr>
     <tr><td>Stack</td><td>BRAM 0x0001_2000 ↓</td><td>8 KB</td><td>Grows down</td></tr>
   </table>
@@ -1113,7 +1198,7 @@ riscv32-unknown-elf-objcopy -O binary doom.elf doom.bin
 
 <!-- ════════════════════════════════════════════════════════════ -->
 <section id="perf">
-  <h2><span class="num">12</span>Performance budget</h2>
+  <h2><span class="num">13</span>Performance budget</h2>
   <p class="lede">Rough numbers for "is this going to work."</p>
 
   <table>
@@ -1150,7 +1235,7 @@ At 50 MHz that's <span class="num">~23 MIPS</span> effective for Doom code.</cod
 
 <!-- ════════════════════════════════════════════════════════════ -->
 <section id="testing">
-  <h2><span class="num">13</span>Build &amp; test flow</h2>
+  <h2><span class="num">14</span>Build &amp; test flow</h2>
 
   <h3>Toolchain</h3>
   <table>
@@ -1185,21 +1270,20 @@ At 50 MHz that's <span class="num">~23 MIPS</span> effective for Doom code.</cod
     <tr><td>tb_cpu.v</td><td>Smoke test (ADDI/MUL/ECALL)</td><td>pass</td></tr>
     <tr><td>tb_rv32im_suite.v</td><td>48 instruction tests</td><td>48 / 48 pass</td></tr>
     <tr><td>tb_bytelane.v</td><td>13 sub-word loads (LB/LBU/LH/LHU at all offsets)</td><td>13 / 13 pass</td></tr>
+    <tr><td>tb_sdram_model.v</td><td>HY57V641620 behavioural model</td><td>pass</td></tr>
+    <tr><td>tb_sdram_ctrl.v</td><td>10 controller tests + stress</td><td>pass</td></tr>
+    <tr><td>tb_arbiter.v</td><td>36 D-priority arbitration cases</td><td>36 / 36 pass</td></tr>
+    <tr><td>tb_icache.v</td><td>20 I-cache unit tests</td><td>20 / 20 pass</td></tr>
+    <tr><td>tb_routers.v</td><td>32 router tests</td><td>32 / 32 pass</td></tr>
+    <tr><td>tb_integrated.v</td><td>12 cache-to-SDRAM integration</td><td>12 / 12 pass</td></tr>
+    <tr><td>tb_top_sdram.v</td><td>5 full system (CPU from SDRAM)</td><td>5 / 5 pass</td></tr>
   </table>
-
-  <h3>Tests planned for the SDRAM milestone</h3>
-  <ul>
-    <li><code>tb_sdram_model.v</code> — HY57V641620 behavioural model with timing assertions</li>
-    <li><code>tb_sdram_ctrl.v</code> — controller in isolation (single read, write, burst, refresh)</li>
-    <li><code>tb_icache.v</code> — cache in isolation against a mock SDRAM</li>
-    <li><code>tb_arbiter.v</code> — D-priority arbitration cases</li>
-    <li><code>tb_top_sdram.v</code> — full integration: CPU runs a program that walks 1 MB of SDRAM, computes a checksum, exits with pass/fail. Runs ≥10 ms simulated time so refresh fires multiple times.</li>
-  </ul>
+  <p>Total: <strong>212+ tests</strong> across all subsystems.</p>
 </section>
 
 <!-- ════════════════════════════════════════════════════════════ -->
 <section id="decisions">
-  <h2><span class="num">14</span>Design decisions</h2>
+  <h2><span class="num">15</span>Design decisions</h2>
   <p class="lede">A summary of the choices that drove the architecture, and the alternatives we explicitly rejected.</p>
 
   <table>
@@ -1220,13 +1304,15 @@ At 50 MHz that's <span class="num">~23 MIPS</span> effective for Doom code.</cod
     <tr><td>Atomics (A)</td><td>Not implemented</td><td>RV32IMA</td><td>Single-core, no concurrency primitives needed</td></tr>
     <tr><td>Float (F/D)</td><td>Not implemented</td><td>RV32IMF</td><td>Doom uses fixed-point math, no FPU needed</td></tr>
     <tr><td>Compressed (C)</td><td>Not implemented</td><td>RV32IMC</td><td>Saves code size, but adds decode complexity for marginal SDRAM/cache savings</td></tr>
+    <tr><td>WAD loading</td><td>SPI from SD card</td><td>UART transfer / baked into bitstream</td><td>4 MB over UART too slow (~6 min); SD card loads in ~1.3 s at 25 MHz SPI</td></tr>
+    <tr><td>SPI CS control</td><td>Software-driven GPIO</td><td>Hardware auto-CS</td><td>SD card protocol needs precise CS timing around CMD sequences; software control is simpler</td></tr>
   </table>
 </section>
 
 <hr>
 
 <p style="text-align: center; color: var(--muted); font-size: 12px;">
-  risc-doom · architecture v0.2 · 2026-04-08
+  risc-doom · architecture v0.3 · 2026-04-20
 </p>
 
 </main>

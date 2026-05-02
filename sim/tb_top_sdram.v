@@ -53,7 +53,7 @@ module tb_top_sdram;
     wire [31:0] cache_addr, cache_data;
     wire        cache_ready;
 
-    imem_router u_imem_router (
+    imem_router u_imem_router (.clk(clk), .rst_n(rst_n),
         .cpu_addr    (imem_addr),
         .imem_data   (imem_data),
         .imem_ready  (imem_ready),
@@ -231,7 +231,39 @@ module tb_top_sdram;
     );
 
     // =========================================================================
-    //  MMIO — simple UART capture + timer
+    //  SPI master (directly tested via MMIO from CPU code)
+    // =========================================================================
+    wire        spi_sclk, spi_mosi, spi_cs_n;
+    wire        spi_busy;
+    wire [7:0]  spi_rx_data, spi_clkdiv_val;
+    wire        spi_cs_n_val;
+
+    wire spi_data_wr = (|mmio_we) && (dmem_addr == `ADDR_SPI_DATA);
+    wire spi_div_wr  = (|mmio_we) && (dmem_addr == `ADDR_SPI_CLKDIV);
+    wire spi_cs_wr   = (|mmio_we) && (dmem_addr == `ADDR_SPI_CS);
+
+    // Loopback: MOSI → MISO (SPI sends and receives same byte)
+    wire spi_miso = spi_mosi;
+
+    spi_master u_spi (
+        .clk       (clk),
+        .rst_n     (rst_n),
+        .wr_data   (mmio_wdata[7:0]),
+        .wr_en     (spi_data_wr),
+        .div_wr_en (spi_div_wr),
+        .cs_wr_en  (spi_cs_wr),
+        .rd_data   (spi_rx_data),
+        .busy      (spi_busy),
+        .clkdiv    (spi_clkdiv_val),
+        .cs_n_reg  (spi_cs_n_val),
+        .spi_sclk  (spi_sclk),
+        .spi_mosi  (spi_mosi),
+        .spi_miso  (spi_miso),
+        .spi_cs_n  (spi_cs_n)
+    );
+
+    // =========================================================================
+    //  MMIO — UART capture + timer + SPI
     // =========================================================================
     wire uart_write = (|mmio_we) && (dmem_addr == `ADDR_UART);
     reg [31:0] mtime;
@@ -249,6 +281,14 @@ module tb_top_sdram;
             mmio_rdata = {31'd0, 1'b1};  // UART always ready
         else if (dmem_addr == `ADDR_TIMER)
             mmio_rdata = mtime;
+        else if (dmem_addr == `ADDR_SPI_DATA)
+            mmio_rdata = {24'd0, spi_rx_data};
+        else if (dmem_addr == `ADDR_SPI_STATUS)
+            mmio_rdata = {31'd0, spi_busy};
+        else if (dmem_addr == `ADDR_SPI_CLKDIV)
+            mmio_rdata = {24'd0, spi_clkdiv_val};
+        else if (dmem_addr == `ADDR_SPI_CS)
+            mmio_rdata = {31'd0, spi_cs_n_val};
         else
             mmio_rdata = 32'd0;
     end
@@ -267,35 +307,69 @@ module tb_top_sdram;
     //  Pre-load SDRAM model with test program at 0x2000_0000
     //  Bank 0, row 0, col 0+.  Each 32-bit word = 2 halfwords (BL=2).
     //
-    //  0x2000_0000: ADDI x1, x0, 42       = 0x02A00093
-    //  0x2000_0004: ADDI x2, x0, 58       = 0x03A00113
-    //  0x2000_0008: ADD  x3, x1, x2       = 0x002081B3  (x3 = 100)
-    //  0x2000_000C: ADDI x10, x0, 0       = 0x00000513  (PASS code)
-    //  0x2000_0010: ADDI x17, x0, 93      = 0x05D00893  (exit syscall)
-    //  0x2000_0014: ECALL                  = 0x00000073
-    //  0x2000_0018: NOP (padding)          = 0x00000013
-    //  0x2000_001C: NOP (padding)          = 0x00000013
+    //  Phase 1: ALU test (existing)
+    //    0x00: ADDI x1, x0, 42          = 0x02A00093
+    //    0x04: ADDI x2, x0, 58          = 0x03A00113
+    //    0x08: ADD  x3, x1, x2          = 0x002081B3  (x3 = 100)
+    //
+    //  Phase 2: SPI loopback test (MOSI → MISO wired together)
+    //    0x0C: LUI  x20, 0x40000        = 0x40000A37  (MMIO base)
+    //    0x10: ADDI x21, x0, 1          = 0x00100A93  (clkdiv = 1)
+    //    0x14: SW   x21, 0x48(x20)      = 0x015A2423  (SPI_CLKDIV = 1)
+    //    0x18: SW   x0,  0x4C(x20)      = 0x000A2623  (SPI_CS = 0, assert)
+    //    0x1C: ADDI x22, x0, 0xA5       = 0x0A500B13  (tx_byte = 0xA5)
+    //           Note: 0xA5 = 165, fits in 12-bit signed imm
+    //    0x20: SW   x22, 0x40(x20)      = 0x016A2023  (SPI_DATA = 0xA5, start xfer)
+    //  poll:
+    //    0x24: LW   x23, 0x44(x20)      = 0x044A2B83  (SPI_STATUS)
+    //    0x28: ANDI x23, x23, 1          = 0x001BFB93  (isolate busy bit)
+    //    0x2C: BNE  x23, x0, poll(-8)   = 0xFE0B9CE3  (loop while busy)
+    //    0x30: LW   x11, 0x40(x20)      = 0x040A2583  (x11 = SPI RX data)
+    //    0x34: ADDI x24, x0, 1          = 0x00100C13  (cs_deassert = 1)
+    //    0x38: SW   x24, 0x4C(x20)      = 0x018A2623  (SPI_CS = 1, deassert)
+    //
+    //  Phase 3: Exit
+    //    0x3C: ADDI x10, x0, 0          = 0x00000513  (PASS code)
+    //    0x40: ADDI x17, x0, 93         = 0x05D00893  (exit syscall)
+    //    0x44: ECALL                     = 0x00000073
+    //    0x48: NOP                       = 0x00000013
+    //    0x4C: NOP                       = 0x00000013
     // =========================================================================
-    initial begin
-        // Cache line 0 (4 words at col 0,1,2,3 — each word is 2 halfwords)
-        // Word 0: ADDI x1, x0, 42
-        u_model.mem[0][0] = 16'h0093;  u_model.mem[0][1] = 16'h02A0;
-        // Word 1: ADDI x2, x0, 58
-        u_model.mem[0][2] = 16'h0113;  u_model.mem[0][3] = 16'h03A0;
-        // Word 2: ADD x3, x1, x2
-        u_model.mem[0][4] = 16'h81B3;  u_model.mem[0][5] = 16'h0020;
-        // Word 3: ADDI x10, x0, 0
-        u_model.mem[0][6] = 16'h0513;  u_model.mem[0][7] = 16'h0000;
+    initial begin : load_sdram_prog
+        reg [31:0] prog [0:19];
+        integer i;
 
-        // Cache line 1 (4 words at col 8,9,10,11)
-        // Word 4: ADDI x17, x0, 93
-        u_model.mem[0][8]  = 16'h0893;  u_model.mem[0][9]  = 16'h05D0;
-        // Word 5: ECALL
-        u_model.mem[0][10] = 16'h0073;  u_model.mem[0][11] = 16'h0000;
-        // Word 6: NOP
-        u_model.mem[0][12] = 16'h0013;  u_model.mem[0][13] = 16'h0000;
-        // Word 7: NOP
-        u_model.mem[0][14] = 16'h0013;  u_model.mem[0][15] = 16'h0000;
+        // Phase 1: ALU
+        prog[0]  = 32'h02A00093;  // ADDI x1, x0, 42
+        prog[1]  = 32'h03A00113;  // ADDI x2, x0, 58
+        prog[2]  = 32'h002081B3;  // ADD  x3, x1, x2
+
+        // Phase 2: SPI loopback test
+        prog[3]  = 32'h40000A37;  // LUI  x20, 0x40000
+        prog[4]  = 32'h00100A93;  // ADDI x21, x0, 1
+        prog[5]  = 32'h055A2423;  // SW   x21, 0x48(x20) — SPI_CLKDIV = 1
+        prog[6]  = 32'h040A2623;  // SW   x0,  0x4C(x20) — SPI_CS = 0
+        prog[7]  = 32'h0A500B13;  // ADDI x22, x0, 0xA5
+        prog[8]  = 32'h056A2023;  // SW   x22, 0x40(x20) — SPI_DATA = 0xA5
+        prog[9]  = 32'h044A2B83;  // LW   x23, 0x44(x20) — SPI_STATUS
+        prog[10] = 32'h001BFB93;  // ANDI x23, x23, 1
+        prog[11] = 32'hFE0B9CE3;  // BNE  x23, x0, -8
+        prog[12] = 32'h040A2583;  // LW   x11, 0x40(x20) — x11 = SPI RX
+        prog[13] = 32'h00100C13;  // ADDI x24, x0, 1
+        prog[14] = 32'h058A2623;  // SW   x24, 0x4C(x20) — SPI_CS = 1
+
+        // Phase 3: exit
+        prog[15] = 32'h00000513;  // ADDI x10, x0, 0
+        prog[16] = 32'h05D00893;  // ADDI x17, x0, 93
+        prog[17] = 32'h00000073;  // ECALL
+        prog[18] = 32'h00000013;  // NOP
+        prog[19] = 32'h00000013;  // NOP
+
+        // Write into SDRAM model as halfword pairs
+        for (i = 0; i < 20; i = i + 1) begin
+            u_model.mem[0][i*2]   = prog[i][15:0];
+            u_model.mem[0][i*2+1] = prog[i][31:16];
+        end
     end
 
     // =========================================================================
@@ -352,9 +426,13 @@ module tb_top_sdram;
         $display("\nCPU halted at PC = 0x%08h", dbg_pc);
 
         // Check register values via hierarchical access
+        // Phase 1: ALU
         check("x1  (42)",  u_cpu.u_regfile.regs[1],  32'd42);
         check("x2  (58)",  u_cpu.u_regfile.regs[2],  32'd58);
         check("x3  (100)", u_cpu.u_regfile.regs[3],  32'd100);
+        // Phase 2: SPI loopback (MOSI→MISO, should receive what we sent)
+        check("x11 (SPI RX=0xA5)", u_cpu.u_regfile.regs[11], 32'h000000A5);
+        // Phase 3: exit
         check("x10 (0)",   u_cpu.u_regfile.regs[10], 32'd0);
         check("x17 (93)",  u_cpu.u_regfile.regs[17], 32'd93);
 

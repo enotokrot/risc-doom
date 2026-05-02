@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fetch Halt Fix — risc-doom</title>
+<style>
+  :root{--bg:#0b0d12;--surface:#11141b;--surface-2:#161a22;--border:#232834;--text:#e6e8ed;--muted:#8b92a0;--dim:#5a6373;--accent:#6ee7b7;--accent-2:#60a5fa;--warn:#fbbf24;--danger:#f87171;--code-bg:#0a0c11;--success:#34d399}
+  *{box-sizing:border-box}html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+  .container{max-width:960px;margin:0 auto;padding:60px 40px 120px}
+  h1{font-size:36px;margin:0 0 8px;letter-spacing:-.02em;font-weight:700;background:linear-gradient(135deg,#fff 20%,var(--accent) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .subtitle{color:var(--muted);font-size:16px;margin:0 0 20px}
+  .metabar{display:flex;gap:20px;flex-wrap:wrap;color:var(--dim);font-size:13px;margin:0 0 48px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+  .metabar span strong{color:var(--text);font-weight:600}
+  h2{font-size:22px;margin:48px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border);color:var(--text)}
+  h2 span.num{color:var(--accent);font-family:"SF Mono","JetBrains Mono",Menlo,monospace;margin-right:10px}
+  h3{font-size:17px;margin:32px 0 12px;color:var(--accent-2)}
+  p{margin:12px 0;color:var(--text)}
+  a{color:var(--accent-2);text-decoration:none}a:hover{text-decoration:underline}
+  code{font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:13px;background:var(--code-bg);padding:2px 6px;border-radius:4px;border:1px solid var(--border)}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:20px;overflow-x:auto;margin:16px 0}
+  pre code{background:none;border:none;padding:0;font-size:13px;line-height:1.6}
+  .note{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:16px 20px;margin:20px 0}
+  .note.warn{border-left-color:var(--warn)}
+  .note.danger{border-left-color:var(--danger)}
+  .note.success{border-left-color:var(--success)}
+  .note strong{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .note.warn strong{color:var(--warn)}
+  .note.danger strong{color:var(--danger)}
+  .note.success strong{color:var(--success)}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+  th,td{padding:10px 14px;text-align:left;border:1px solid var(--border);vertical-align:top}
+  th{background:var(--surface);color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  td code{font-size:12px}
+  .diff{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:20px;overflow-x:auto;margin:16px 0;font-family:"SF Mono","JetBrains Mono",Menlo,monospace;font-size:12px;line-height:1.5}
+  .diff .add{color:#6ee7b7;background:rgba(110,231,183,.05)}
+  .diff .del{color:#f87171;background:rgba(248,113,113,.05)}
+  .diff .hdr{color:var(--dim)}
+  .diff .ctx{color:var(--muted)}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.04em;margin-right:8px;font-family:"SF Mono",monospace}
+  .badge.pass{background:rgba(52,211,153,.12);color:var(--success);border:1px solid var(--success)}
+  .badge.fail{background:rgba(248,113,113,.12);color:var(--danger);border:1px solid var(--danger)}
+  footer{text-align:center;color:var(--dim);font-size:12px;margin-top:60px;padding-top:20px;border-top:1px solid var(--border)}
+  nav{margin-bottom:40px;padding:12px 0;border-bottom:1px solid var(--border)}
+  nav a{color:var(--muted);font-size:13px;margin-right:16px}nav a:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="container">
+
+<nav>
+  <a href="index.html">Documentation Index</a>
+  <a href="integration-bugs.html">Bug Reports</a>
+  <a href="architecture.html">Architecture</a>
+</nav>
+
+<h1>Fetch Halt Fix</h1>
+<p class="subtitle">Follow-up to the <code>imem_router</code> post-mortem: freeze PC on ECALL / illegal instruction + wire decoder illegal → trap output.</p>
+
+<div class="metabar">
+  <span><strong>Status:</strong> Merged</span>
+  <span><strong>Files touched:</strong> <code>rtl/core/rv32im_cpu.v</code> only</span>
+  <span><strong>Diff:</strong> +67 / −3</span>
+  <span><strong>Date:</strong> 2026-04-21</span>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">1</span>Summary</h2>
+
+<p>An external project using a waveform viewer on <code>tb_doom_mini</code> reported that the CPU post-ECALL continues to commit garbage bits (stale <code>cache_data</code> on unmapped fetches) as if they were real instructions. Example captured in their waveform:</p>
+
+<table>
+  <tr><th>Signal</th><th>Value at cursor</th></tr>
+  <tr><td><code>u_cpu.ifid_pc</code></td><td><code>0xE000_0014</code></td></tr>
+  <tr><td><code>u_cpu.ifid_instr</code></td><td><code>0xFFC0_81B3</code> (R-type, <code>funct7=0x7F</code> — reserved)</td></tr>
+</table>
+
+<p>Their proposed fix to <code>imem_router.v</code> (return hard-coded NOP on unmapped fetch) was already in tree. This PR lands the two upstream fixes that report recommended:</p>
+
+<ol>
+  <li><strong>Freeze PC after ECALL/illegal</strong> — stops the fetch walk at the source.</li>
+  <li><strong>Wire <code>decode.illegal</code> → <code>trap</code> output</strong> — illegal instructions become observable, with PC captured.</li>
+</ol>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">2</span>Before / After — post-ECALL behaviour</h2>
+
+<p>Program ends with <code>ECALL</code> at <code>0x2000_0014</code>. Test captures final PC at timeout.</p>
+
+<table>
+  <tr><th>Measurement</th><th>Before this PR</th><th>After this PR</th></tr>
+  <tr>
+    <td><code>tb_loader</code> halted PC</td>
+    <td>walks to <code>0xE000_0014</code> region</td>
+    <td><strong>frozen at <code>0x2000_001C</code></strong> (ECALL + 8)</td>
+  </tr>
+  <tr>
+    <td><code>tb_top_sdram</code> halted PC</td>
+    <td>walks past end of program</td>
+    <td><strong>frozen at <code>0x2000_004C</code></strong> (ECALL + 8)</td>
+  </tr>
+  <tr>
+    <td><code>ifid_instr</code> past ECALL</td>
+    <td><code>0xFFC0_81B3</code> (stale cache, reserved <code>funct7</code>)</td>
+    <td><code>0x0000_0013</code> (NOP, frozen by <code>stall_pc</code>)</td>
+  </tr>
+  <tr>
+    <td><code>trap</code> / <code>trap_pc</code> outputs</td>
+    <td>hardwired to 0</td>
+    <td>high + captures first illegal PC</td>
+  </tr>
+</table>
+
+<p>The <code>+8</code> freeze offset is intentional: at the cycle ECALL enters IF/ID, the fetch stage has already speculatively issued the <code>+4</code> fetch and PC has advanced to <code>+8</code>. <code>fetch_halted</code> is a registered signal that latches one cycle later (at the posedge where ECALL moves from IF/ID → ID/EX), at which point PC becomes stuck. The two in-flight speculative fetches (<code>+4</code>, <code>+8</code>) complete harmlessly: with the <code>imem_router</code> NOP default for unmapped addresses already in place, they flow through the pipeline as architecturally inert NOPs while the ECALL drains to WB.</p>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">3</span>Key design decision — stall only, don't flush</h2>
+
+<p>This is the trap the reviewer probably cares about.</p>
+
+<div class="note warn">
+<strong>Rejected approach</strong><br>
+The first attempt flushed IF/ID and ID/EX when <code>fetch_halted</code> was high:
+</div>
+
+<pre><code>wire flush_if_id = haz_flush_if_id || fetch_halted;
+wire flush_id_ex = haz_flush_id_ex || fetch_halted;</code></pre>
+
+<p>This broke <code>tb_loader</code> — the CPU never halted, test timed out at 40ms. Root causes:</p>
+
+<ul>
+  <li>When the loader's program is in SDRAM with uninitialized memory after it (reads back <code>X</code> in simulation), the I-cache serves <code>X</code> for post-ECALL fetches. <code>id_illegal</code> on <code>X</code> opcode evaluates to <code>X</code>, and <code>X && ...</code> can behave nondeterministically in the latch condition.</li>
+  <li>More importantly, aggressive flushing interacts badly with an I-cache miss that's still in flight at the ECALL cycle: the ECALL's propagation through the pipeline can be gated by stall signals that never resolve if we also flush everything upstream.</li>
+</ul>
+
+<div class="note success">
+<strong>Adopted approach</strong><br>
+Narrow and provably correct — only <code>stall_pc</code> is overridden:
+</div>
+
+<pre><code>wire stall_pc    = haz_stall_pc || fetch_halted;    // &larr; only this
+wire stall_if_id = haz_stall_if_id;                 // untouched
+wire flush_if_id = haz_flush_if_id;                 // untouched
+wire flush_id_ex = haz_flush_id_ex;                 // untouched</code></pre>
+
+<p>This works because the <code>imem_router</code> NOP default closes the loop: <strong>any speculative fetch past the end of loaded code returns <code>0x0000_0013</code> (canonical NOP)</strong>, which commits harmlessly. The ECALL itself propagates through the pipeline via the normal register-transfer path while PC is frozen. No pipeline gating, no deadlock.</p>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">4</span>Latch guards</h2>
+
+<p>Both <code>fetch_halted_r</code> and <code>trap_r</code> latch only when:</p>
+
+<pre><code>(id_ecall || id_illegal)
+ &amp;&amp; ifid_valid
+ &amp;&amp; !haz_stall_if_id
+ &amp;&amp; !haz_flush_id_ex</code></pre>
+
+<table>
+  <tr><th>Guard</th><th>Why</th></tr>
+  <tr><td><code>ifid_valid</code></td><td>Ignore bubbles from reset / prior flushes</td></tr>
+  <tr><td><code>!haz_stall_if_id</code></td><td>The instruction actually advances this cycle (not held by a memory stall)</td></tr>
+  <tr><td><code>!haz_flush_id_ex</code></td><td>The instruction isn't squashed in ID (branch flush, load-use bubble)</td></tr>
+</table>
+
+<p>Without the last guard, <code>tb_loader</code> deadlocked: a branch-flush cycle presents wrong-path bits to IF/ID, those bits decode as illegal, <code>trap_r</code> / <code>fetch_halted_r</code> latch on junk that was about to be squashed anyway.</p>
+
+<div class="note">
+<strong>Subtle point</strong><br>
+We use the <em>raw hazard-unit output</em> <code>haz_flush_id_ex</code> in the guard, not the combined <code>flush_id_ex</code> (which includes <code>fetch_halted</code>). Using the combined signal would make the guard depend on its own output — algebraically resolvable but fragile under waveform inspection.
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">5</span>The diff</h2>
+
+<p>Single file, single hunk-group. Wiring the hazard unit through a renamed set of <code>haz_*</code> wires, then deriving final <code>stall_pc</code> / <code>flush_*</code> locally so the override is in one place.</p>
+
+<div class="diff"><span class="hdr">--- a/rtl/core/rv32im_cpu.v
++++ b/rtl/core/rv32im_cpu.v
+@@ -51,10 +51,25 @@ module rv32im_cpu (</span>
+ <span class="ctx">    wire [31:0] pc_branch_target;   // from EX
+     wire        pc_redirect;        // branch taken or jump</span>
+
+<span class="del">-    wire stall_pc, stall_if_id;
+-    wire flush_if_id, flush_id_ex;</span>
+<span class="add">+    wire haz_stall_pc, haz_stall_if_id;
++    wire haz_flush_if_id, haz_flush_id_ex;</span>
+ <span class="ctx">    wire stall_idex, stall_exmem, stall_memwb;</span>
+
+<span class="add">+    // Fetch-halt override. Only stall_pc is overridden — IF/ID and ID/EX
++    // flushes are NOT forced by fetch_halted. The imem_router returns a
++    // hard-coded NOP for unmapped fetches, so any stray speculative
++    // fetches become architecturally inert NOPs that flow harmlessly
++    // through the pipeline while the trigger instruction drains to WB.
++    wire fetch_halted;
++    wire stall_pc    = haz_stall_pc    || fetch_halted;
++    wire stall_if_id = haz_stall_if_id;
++    wire flush_if_id = haz_flush_if_id;
++    wire flush_id_ex = haz_flush_id_ex;
++</span>
+<span class="hdr">@@ -276,15 +291,65 @@ module rv32im_cpu (</span>
+ <span class="ctx">        .fwd_a         (fwd_a),
+         .fwd_b         (fwd_b),
+         // Pipeline controls</span>
+<span class="del">-        .stall_pc      (stall_pc),
+-        .stall_if_id   (stall_if_id),
+-        .flush_id_ex   (flush_id_ex),
+-        .flush_if_id   (flush_if_id),</span>
+<span class="add">+        .stall_pc      (haz_stall_pc),
++        .stall_if_id   (haz_stall_if_id),
++        .flush_id_ex   (haz_flush_id_ex),
++        .flush_if_id   (haz_flush_if_id),</span>
+ <span class="ctx">        .stall_idex    (stall_idex),
+         .stall_exmem   (stall_exmem),
+         .stall_memwb   (stall_memwb)
+     );</span>
+
+<span class="add">+    // FETCH HALT — latched on ECALL / illegal instruction.
++    reg fetch_halted_r;
++    always @(posedge clk or negedge rst_n) begin
++        if (!rst_n)
++            fetch_halted_r &lt;= 1'b0;
++        else if ((id_ecall || id_illegal)
++                 &amp;&amp; ifid_valid
++                 &amp;&amp; !haz_stall_if_id
++                 &amp;&amp; !haz_flush_id_ex)
++            fetch_halted_r &lt;= 1'b1;
++    end
++    assign fetch_halted = fetch_halted_r;
++
++    // TRAP — latched on illegal instruction detection in ID.
++    reg        trap_r;
++    reg [31:0] trap_pc_r;
++    always @(posedge clk or negedge rst_n) begin
++        if (!rst_n) begin
++            trap_r    &lt;= 1'b0;
++            trap_pc_r &lt;= 32'h0;
++        end else if (id_illegal
++                     &amp;&amp; ifid_valid
++                     &amp;&amp; !haz_stall_if_id
++                     &amp;&amp; !haz_flush_id_ex
++                     &amp;&amp; !trap_r) begin
++            trap_r    &lt;= 1'b1;
++            trap_pc_r &lt;= ifid_pc;
++        end
++    end</span>
+
+<span class="hdr">@@ -519,7 +584,7 @@ module rv32im_cpu (</span>
+ <span class="ctx">    assign halt     = memwb_ecall;</span>
+<span class="del">-    assign trap     = 1'b0;    // TODO: CSR trap controller
+-    assign trap_pc  = 32'd0;</span>
+<span class="add">+    assign trap     = trap_r;        // pulses high on first illegal instruction
++    assign trap_pc  = trap_pc_r;     // PC of first illegal instruction</span>
+ <span class="ctx">endmodule</span></div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">6</span>Verification</h2>
+
+<p>Full regression post-fix:</p>
+
+<table>
+  <tr><th>Suite</th><th>Count</th><th>Result</th></tr>
+  <tr><td>CPU RV32IM instruction suite</td><td>48</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>Byte-lane loads</td><td>13</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>SPI master</td><td>20</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>Divider edge cases</td><td>all</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>SDRAM controller</td><td>10 + stress</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>SDRAM arbiter</td><td>36</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>I-cache</td><td>20</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>Memory routers</td><td>32</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>Integrated (cache + SDRAM)</td><td>12</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>Full-chip CPU+SDRAM+SPI</td><td>6</td><td><span class="badge pass">PASS</span></td></tr>
+  <tr><td>Bootloader (UART→SDRAM→exec)</td><td>5</td><td><span class="badge pass">PASS</span></td></tr>
+</table>
+
+<p>The earlier flush-based attempt failed <code>tb_loader</code> — good sanity check that the regression suite catches this class of deadlock.</p>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">7</span>What this fix does <em>not</em> do</h2>
+
+<p>Deliberately out of scope, matching the report's staging:</p>
+
+<ul>
+  <li><strong>No bus-error trap on unmapped fetch.</strong> The <code>imem_router</code> still returns NOP for unmapped addresses. Upgrading to a proper <code>instruction-access-fault</code> should wait until a CSR trap controller exists.</li>
+  <li><strong>No MEM-side error trap.</strong> <code>dmem_router</code> returns <code>0</code> for unmapped reads and silently drops unmapped stores. Same rationale.</li>
+  <li><strong>No post-ECALL squash of speculative fetches.</strong> They're NOPs, they commit harmlessly, no register file corruption. Cleaner would be to flush them, but that deadlocks in the stall/flush interaction described in §3. Revisit when the CSR trap controller lands.</li>
+</ul>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<h2><span class="num">8</span>Expected impact on your wave viewer</h2>
+
+<p>With both fixes in the tree:</p>
+
+<ol>
+  <li><code>ifid_instr</code> past the ECALL boundary is <code>0x0000_0013</code> (NOP) everywhere — no more <code>&lt;r?&gt;</code> / <code>&lt;unk&gt;</code> markers from reserved <code>funct7</code> patterns.</li>
+  <li><code>dbg_pc</code> freezes at <code>ECALL_PC + 8</code> and stays there (two speculative fetches complete, then <code>fetch_halted</code> latches). In the reported capture (<code>0xE000_0014</code>), PC should now stop at something like <code>0x2000_001C</code> or <code>0x2000_004C</code> depending on where the program ends.</li>
+  <li>If your wave viewer ever shows <code>trap = 1</code> in a test that wasn't expected to raise, check <code>trap_pc</code> — that's a real illegal-instruction detection (either a genuine bug in the program, or an unrecognized-opcode extension that hasn't been added to the decoder).</li>
+</ol>
+
+<div class="note success">
+<strong>Thanks for the catch</strong><br>
+The original bug report was accurate on every technical point: the stale-<code>cache_data</code> mux arm, the <code>halt = memwb_ecall</code> gating, the dead <code>u_decode.illegal</code>, and the D-side router as a separate audit target. The NOP-default fix landed immediately; the two upstream fixes in this PR were the direct result of that write-up.
+</div>
+
+<footer>
+  risc-doom &middot; Fetch Halt Fix &middot; 2026-04-21
+</footer>
+
+</div>
+</body>
+</html>

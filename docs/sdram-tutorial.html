@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDRAM — A tutorial from physics to FSM</title>
+<style>
+  :root {
+    --bg:        #0b0d12;
+    --surface:   #11141b;
+    --surface-2: #161a22;
+    --border:    #232834;
+    --text:      #e6e8ed;
+    --muted:     #8b92a0;
+    --dim:       #5a6373;
+    --accent:    #6ee7b7;
+    --accent-2:  #60a5fa;
+    --warn:      #fbbf24;
+    --danger:    #f87171;
+    --code-bg:   #0a0c11;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
+  aside {
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    padding: 28px 22px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  aside h1 {
+    font-size: 17px; margin: 0 0 4px;
+    color: var(--accent); font-weight: 600; letter-spacing: -0.01em;
+  }
+  aside .tag {
+    color: var(--muted); font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; margin-bottom: 24px; display: block;
+  }
+  aside ol { list-style: none; padding: 0; margin: 0; counter-reset: section; }
+  aside ol li { counter-increment: section; margin: 3px 0; }
+  aside ol li a {
+    display: block; padding: 6px 10px; color: var(--muted);
+    text-decoration: none; border-radius: 4px; font-size: 12.5px;
+    transition: all 120ms ease;
+  }
+  aside ol li a::before {
+    content: counter(section, decimal-leading-zero);
+    color: var(--dim); margin-right: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  aside ol li a:hover { background: var(--surface-2); color: var(--text); }
+  main { padding: 56px 64px 120px; max-width: 980px; }
+  .hero { border-bottom: 1px solid var(--border); padding-bottom: 36px; margin-bottom: 48px; }
+  .hero h1 {
+    font-size: 38px; margin: 0 0 8px; letter-spacing: -0.025em; font-weight: 700;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero .sub { color: var(--muted); font-size: 17px; margin: 0; max-width: 720px; }
+  .hero .meta { margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .badge {
+    background: var(--surface-2); border: 1px solid var(--border);
+    color: var(--accent); font-size: 12px; padding: 4px 10px;
+    border-radius: 12px; font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+  }
+  .badge.warn { color: var(--warn); }
+  .badge.muted { color: var(--muted); }
+
+  section { margin: 60px 0; scroll-margin-top: 24px; }
+  section h2 {
+    font-size: 28px; letter-spacing: -0.015em; margin: 0 0 8px;
+    color: var(--text); font-weight: 700;
+  }
+  section h2 .num {
+    color: var(--dim); font-family: "SF Mono", monospace;
+    margin-right: 14px; font-weight: 400; font-size: 20px;
+  }
+  section .lede { color: var(--muted); font-size: 16px; margin: 0 0 28px; max-width: 720px; }
+  section h3 {
+    font-size: 18px; margin: 36px 0 12px;
+    color: var(--accent-2); font-weight: 600;
+  }
+  section h4 {
+    font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); margin: 28px 0 10px; font-weight: 600;
+  }
+  p { margin: 0 0 16px; }
+  p.note {
+    background: var(--surface-2); border-left: 3px solid var(--accent);
+    padding: 14px 18px; border-radius: 0 6px 6px 0;
+    color: var(--text); font-size: 14px;
+  }
+  p.warn { border-left-color: var(--warn); }
+  p.danger { border-left-color: var(--danger); }
+  p.aside { border-left-color: var(--accent-2); }
+  code {
+    font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 13px; background: var(--code-bg); padding: 2px 6px;
+    border-radius: 4px; color: var(--accent); border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px 20px; overflow-x: auto;
+    font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 13px; line-height: 1.55;
+  }
+  pre code { background: none; border: none; padding: 0; color: var(--text); }
+  .kw  { color: #c084fc; }
+  .num { color: #fbbf24; }
+  .str { color: #6ee7b7; }
+  .cmt { color: var(--dim); font-style: italic; }
+  .reg { color: var(--accent-2); }
+
+  table {
+    width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 13px;
+  }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th {
+    color: var(--muted); font-weight: 600; text-transform: uppercase;
+    font-size: 11px; letter-spacing: 0.06em; background: var(--surface);
+  }
+  td.mono, th.mono { font-family: "SF Mono", monospace; }
+  tr:hover td { background: var(--surface); }
+
+  .figure {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 24px; margin: 24px 0; overflow-x: auto;
+  }
+  .figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  .figure .caption {
+    color: var(--muted); font-size: 12px; text-align: center;
+    margin-top: 14px; font-style: italic;
+  }
+
+  ul, ol { padding-left: 22px; }
+  li { margin: 6px 0; }
+
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    main { padding: 40px 24px 80px; }
+  }
+
+  /* SVG common */
+  svg text { font-family: "SF Mono", "JetBrains Mono", Menlo, monospace; fill: var(--text); }
+  svg .lbl { font-size: 11px; fill: var(--muted); }
+  svg .ttl { font-size: 13px; fill: var(--text); font-weight: 600; }
+  svg .small { font-size: 9.5px; fill: var(--muted); }
+  svg .box { fill: var(--surface-2); stroke: var(--border); stroke-width: 1; }
+  svg .box-accent { fill: #1a2230; stroke: var(--accent-2); stroke-width: 1.5; }
+  svg .box-warn   { fill: #2a1f10; stroke: var(--warn);    stroke-width: 1.5; }
+  svg .box-good   { fill: #0e2418; stroke: var(--accent);  stroke-width: 1.5; }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+  svg .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrow-acc); }
+  svg .arrow-warn { stroke: var(--warn); stroke-width: 1.5; fill: none; marker-end: url(#arrow-warn); }
+  svg .dash { stroke-dasharray: 3 3; }
+  svg .gridline { stroke: var(--dim); stroke-width: 0.5; stroke-dasharray: 2 3; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8b92a0"/>
+    </marker>
+    <marker id="arrow-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6ee7b7"/>
+    </marker>
+    <marker id="arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#fbbf24"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="layout">
+<aside>
+  <h1>SDRAM Tutorial</h1>
+  <span class="tag">From physics to FSM</span>
+  <ol>
+    <li><a href="#why">Why DRAM exists</a></li>
+    <li><a href="#cell">The DRAM cell — 1T1C</a></li>
+    <li><a href="#dynamic">Why "dynamic" — refresh</a></li>
+    <li><a href="#array">The memory array</a></li>
+    <li><a href="#senseamp">Sense amps &amp; row buffer</a></li>
+    <li><a href="#sync">Why "synchronous"</a></li>
+    <li><a href="#pinout">Pinout &amp; signals</a></li>
+    <li><a href="#banks">Banks — chip-level parallelism</a></li>
+    <li><a href="#bankfsm">Bank state machine</a></li>
+    <li><a href="#commands">The command set</a></li>
+    <li><a href="#addrmux">Address muxing</a></li>
+    <li><a href="#cl">CAS latency, explained</a></li>
+    <li><a href="#read">A read, cycle by cycle</a></li>
+    <li><a href="#write">A write, cycle by cycle</a></li>
+    <li><a href="#burst">Burst mode</a></li>
+    <li><a href="#dqm">DQM — byte masking</a></li>
+    <li><a href="#refresh">Refresh in depth</a></li>
+    <li><a href="#init">Initialization sequence</a></li>
+    <li><a href="#mrs">The mode register</a></li>
+    <li><a href="#timing">All the t-parameters</a></li>
+    <li><a href="#pitfalls">Pitfalls &amp; gotchas</a></li>
+    <li><a href="#controller">The controller's job</a></li>
+    <li><a href="#compare">SDRAM vs SRAM, DDR, Flash</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <h1>SDRAM — to the atom</h1>
+  <p class="sub">Everything you need to know to build an SDR SDRAM controller from scratch — starting from the capacitor inside a single bit cell, ending at a working FSM. No prior memory-controller experience assumed.</p>
+  <div class="meta">
+    <span class="badge">Beginner-friendly</span>
+    <span class="badge">SDR SDRAM</span>
+    <span class="badge">JEDEC protocol</span>
+    <span class="badge muted">~50 min read</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="why">
+  <h2><span class="num">01</span>Why DRAM exists</h2>
+  <p class="lede">Before we look at any waveforms, you need to know what problem DRAM was invented to solve.</p>
+
+  <p>Imagine you want to build a computer with 1 GB of RAM. You have two choices:</p>
+
+  <h3>Option A — SRAM (static RAM)</h3>
+  <p>Each bit is a tiny flip-flop made of <strong>6 transistors</strong>: two cross-coupled inverters (4 transistors) plus 2 access transistors. SRAM is fast, doesn't need refresh, and works at any clock you can drive it at — but those 6 transistors per bit are expensive in silicon area.</p>
+  <p>1 GB of SRAM = 8 × 10⁹ × 6 transistors = <strong>48 billion transistors</strong>. A modern CPU has maybe 50 billion total. You can't afford to spend all of them on memory.</p>
+
+  <h3>Option B — DRAM (dynamic RAM)</h3>
+  <p>Each bit is just <strong>1 transistor and 1 capacitor</strong>. The capacitor stores a tiny charge: charged = 1, empty = 0. The transistor is a switch that connects the capacitor to the wire that reads or writes it. That's it. Six times denser than SRAM, four times cheaper per bit, and we can build chips with billions of cells.</p>
+
+  <h3>The catch</h3>
+  <p>The capacitor is microscopic — about 25 femtofarads (10⁻¹⁵ F) in a modern process — and it leaks charge through the (imperfect) transistor switch and through the dielectric of the capacitor itself. After a few tens of milliseconds, the charge drains away and the bit is gone.</p>
+  <p>So to use DRAM you have to:</p>
+  <ol>
+    <li><strong>Refresh</strong> every cell periodically (read it, write it back) before it forgets.</li>
+    <li><strong>Sense extremely tiny voltages</strong> (the charge from one cell is small) using <em>sense amplifiers</em>.</li>
+    <li><strong>Manage addressing in two phases</strong> (rows and columns) because the array is so big you can't decode the whole address in one shot.</li>
+    <li><strong>Use a clocked protocol</strong> with strict timing rules so the cells get enough time to charge, discharge, and stabilize.</li>
+  </ol>
+  <p>That's everything in this tutorial: the consequences of those four facts.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="cell">
+  <h2><span class="num">02</span>The DRAM cell — 1T1C</h2>
+  <p class="lede">One transistor, one capacitor. The simplest possible memory cell. Understanding it is the foundation of everything else.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 300" width="700" height="300" xmlns="http://www.w3.org/2000/svg">
+      <!-- Word line (horizontal) -->
+      <line x1="40" y1="80" x2="660" y2="80" stroke="#60a5fa" stroke-width="2"/>
+      <text x="40" y="70" class="ttl" fill="#60a5fa">word line (row)</text>
+
+      <!-- Bit line (vertical) -->
+      <line x1="350" y1="20" x2="350" y2="280" stroke="#fbbf24" stroke-width="2"/>
+      <text x="360" y="35" class="ttl" fill="#fbbf24">bit line (column)</text>
+
+      <!-- Transistor symbol -->
+      <rect x="335" y="100" width="30" height="40" fill="none" stroke="var(--text)" stroke-width="1.5"/>
+      <line x1="320" y1="120" x2="335" y2="120" stroke="var(--text)" stroke-width="1.5"/>
+      <text x="270" y="125" class="lbl">gate</text>
+      <text x="370" y="115" class="small">access</text>
+      <text x="370" y="128" class="small">transistor</text>
+      <text x="370" y="141" class="small">(NMOS)</text>
+
+      <!-- Connection to word line -->
+      <line x1="320" y1="80" x2="320" y2="120" stroke="var(--text)" stroke-width="1.5"/>
+      <circle cx="320" cy="80" r="3" fill="var(--text)"/>
+
+      <!-- Connection from drain to bit line -->
+      <line x1="350" y1="100" x2="350" y2="80" stroke="var(--text)" stroke-width="1.5"/>
+      <circle cx="350" cy="80" r="3" fill="var(--text)"/>
+
+      <!-- Connection from source to capacitor -->
+      <line x1="350" y1="140" x2="350" y2="180" stroke="var(--text)" stroke-width="1.5"/>
+
+      <!-- Capacitor symbol -->
+      <line x1="320" y1="180" x2="380" y2="180" stroke="var(--text)" stroke-width="2"/>
+      <line x1="320" y1="195" x2="380" y2="195" stroke="var(--text)" stroke-width="2"/>
+      <text x="395" y="190" class="lbl">storage cap (~25 fF)</text>
+
+      <!-- Ground -->
+      <line x1="350" y1="195" x2="350" y2="220" stroke="var(--text)" stroke-width="1.5"/>
+      <line x1="335" y1="220" x2="365" y2="220" stroke="var(--text)" stroke-width="2"/>
+      <line x1="340" y1="225" x2="360" y2="225" stroke="var(--text)" stroke-width="1.5"/>
+      <line x1="345" y1="230" x2="355" y2="230" stroke="var(--text)" stroke-width="1"/>
+      <text x="370" y="226" class="small">ground</text>
+
+      <!-- Annotations -->
+      <text x="40" y="260" class="lbl">Reading the cell:</text>
+      <text x="40" y="278" class="small">1) Pull WL high → access transistor turns on → cap is connected to BL</text>
+      <text x="40" y="293" class="small">2) The cap's tiny charge raises (or doesn&apos;t) the BL voltage; sense amp detects it</text>
+    </svg>
+    <div class="caption">Figure 1 — A single DRAM cell. Two wires intersect at every cell: a horizontal word line (one per row) and a vertical bit line (one per column). The access transistor's gate is driven by the word line; its drain connects to the bit line; its source connects to one plate of the storage capacitor. The other plate of the cap is grounded.</div>
+  </div>
+
+  <h3>How a write works</h3>
+  <ol>
+    <li>The controller drives the bit line to <code>VDD</code> (write 1) or <code>0 V</code> (write 0).</li>
+    <li>It pulls the word line high (~<code>VDD + Vth</code>).</li>
+    <li>The access transistor turns on, connecting the cap to the bit line.</li>
+    <li>The capacitor charges (or discharges) to match the bit line.</li>
+    <li>The word line is pulled low; the access transistor turns off; the charge is trapped on the capacitor.</li>
+  </ol>
+
+  <h3>How a read works</h3>
+  <p>This is the surprising part. <strong>Reading is destructive</strong> — it disturbs the value being read, and the value must be restored afterward.</p>
+  <ol>
+    <li>The bit line is first <em>pre-charged</em> to a reference voltage, usually <code>VDD/2</code>. (This is what the "PRECHARGE" command does at the chip level.)</li>
+    <li>The word line goes high.</li>
+    <li>The cap and the bit line are now connected. The capacitor's charge is much smaller than the bit line's parasitic capacitance — like dropping a single ice cube into a bathtub. The bit line voltage shifts by maybe ±100 mV, depending on whether the cell stored 1 or 0.</li>
+    <li>A <strong>sense amplifier</strong> at the end of the bit line detects this tiny shift, amplifies it to a full <code>VDD</code> or <code>0 V</code> signal, and drives it back onto the bit line.</li>
+    <li>Because the bit line is now at a full rail voltage and the access transistor is still on, the cell is automatically <em>restored</em> — the cap gets recharged to its original full value.</li>
+    <li>The word line goes low. The bit is back where it started, but you've also captured its value at the sense amp output.</li>
+  </ol>
+
+  <p class="aside note"><strong>Key insight:</strong> Every read implicitly performs a refresh of that cell, because the sense amp restores the charge. This is why "reading every row periodically" is one valid way to refresh DRAM — and why the AUTO-REFRESH command exists at the chip level (it just internally activates and pre-charges every row in turn).</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="dynamic">
+  <h2><span class="num">03</span>Why "dynamic" — and why refresh is mandatory</h2>
+  <p class="lede">The "D" in DRAM stands for dynamic, meaning the stored data decays over time. This single fact drives a third of the protocol's complexity.</p>
+
+  <p>The cell capacitor leaks charge through three paths:</p>
+  <ul>
+    <li><strong>Subthreshold leakage through the access transistor</strong> — even when the gate is "off", a tiny current flows. Modern processes have lower threshold voltages and worse subthreshold leakage.</li>
+    <li><strong>Junction leakage</strong> — the source/drain diffusion has a reverse-biased PN junction that leaks.</li>
+    <li><strong>Dielectric leakage</strong> — the capacitor's insulating oxide isn't perfect.</li>
+  </ul>
+
+  <p>The total leakage drains the cell in tens to hundreds of milliseconds at room temperature. JEDEC specifies that all cells must be refreshed within <strong>64 ms</strong> at standard temperature (or 32 ms at 85 °C — leakage roughly doubles for every 10 °C). If you fail to refresh a row in time, the charge fades, the sense amp can no longer tell 1 from 0, and you read garbage.</p>
+
+  <h3>What "refresh" actually means</h3>
+  <p>Refreshing a row is just <em>activating it</em> — issuing the ACTIVE command for that row. The activation triggers the sense amps to read all 256 (or 512, or 1024) cells in that row at once and write them back at full strength. Then the row is precharged.</p>
+  <p>So refresh isn't a separate operation in the cell — it's the same row-open / row-close cycle that a normal read uses. The chip just does it automatically for one row at a time when you issue the AUTO-REFRESH command.</p>
+
+  <h3>The math: 4096 rows / 64 ms</h3>
+  <p>Our HY57V641620 has 4096 rows per bank. To refresh all of them within 64 ms, we need to issue an AUTO-REFRESH command on average every:</p>
+  <pre><code>64 ms / 4096 rows = 15.625 µs per row
+</code></pre>
+  <p>At a 50 MHz controller clock (20 ns per cycle):</p>
+  <pre><code>15.625 µs / 20 ns = <span class="num">781 clock cycles</span> between refreshes
+</code></pre>
+  <p>Each AUTO-REFRESH internally activates and precharges <strong>one row in every bank simultaneously</strong> (so one command refreshes 4 rows on a 4-bank chip). That's why we count 4096 rows per bank, not 4096 × 4 total rows.</p>
+
+  <p class="warn note"><strong>Refresh starvation = data loss.</strong> If your controller is so busy serving requests that 64 ms passes without enough refresh commands, the chip silently loses data. This is one of the most insidious bugs you can create: it works on a small test, but a long-running program eventually corrupts memory in random places. Always make refresh preempt new requests.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="array">
+  <h2><span class="num">04</span>The memory array</h2>
+  <p class="lede">Cells are organized in a 2D grid. The row/column structure isn't an arbitrary choice — it's forced by the geometry.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 380" width="720" height="380" xmlns="http://www.w3.org/2000/svg">
+      <!-- Grid of cells -->
+      <g stroke="var(--border)" stroke-width="1">
+        <!-- horizontal lines (word lines) -->
+        <line x1="120" y1="60"  x2="640" y2="60"/>
+        <line x1="120" y1="100" x2="640" y2="100"/>
+        <line x1="120" y1="140" x2="640" y2="140"/>
+        <line x1="120" y1="180" x2="640" y2="180"/>
+        <line x1="120" y1="220" x2="640" y2="220"/>
+        <line x1="120" y1="260" x2="640" y2="260"/>
+        <!-- vertical lines (bit lines) -->
+        <line x1="160" y1="40"  x2="160" y2="280"/>
+        <line x1="220" y1="40"  x2="220" y2="280"/>
+        <line x1="280" y1="40"  x2="280" y2="280"/>
+        <line x1="340" y1="40"  x2="340" y2="280"/>
+        <line x1="400" y1="40"  x2="400" y2="280"/>
+        <line x1="460" y1="40"  x2="460" y2="280"/>
+        <line x1="520" y1="40"  x2="520" y2="280"/>
+        <line x1="580" y1="40"  x2="580" y2="280"/>
+      </g>
+
+      <!-- Cells -->
+      <g fill="var(--surface-2)" stroke="var(--accent-2)" stroke-width="1">
+        <circle cx="160" cy="60"  r="4"/>
+        <circle cx="220" cy="60"  r="4"/>
+        <circle cx="280" cy="60"  r="4"/>
+        <circle cx="340" cy="60"  r="4"/>
+        <circle cx="400" cy="60"  r="4"/>
+        <circle cx="460" cy="60"  r="4"/>
+        <circle cx="520" cy="60"  r="4"/>
+        <circle cx="580" cy="60"  r="4"/>
+        <circle cx="160" cy="100" r="4"/><circle cx="220" cy="100" r="4"/><circle cx="280" cy="100" r="4"/><circle cx="340" cy="100" r="4"/><circle cx="400" cy="100" r="4"/><circle cx="460" cy="100" r="4"/><circle cx="520" cy="100" r="4"/><circle cx="580" cy="100" r="4"/>
+        <circle cx="160" cy="140" r="4"/><circle cx="220" cy="140" r="4"/><circle cx="280" cy="140" r="4"/><circle cx="340" cy="140" r="4"/><circle cx="400" cy="140" r="4"/><circle cx="460" cy="140" r="4"/><circle cx="520" cy="140" r="4"/><circle cx="580" cy="140" r="4"/>
+        <circle cx="160" cy="180" r="4"/><circle cx="220" cy="180" r="4"/><circle cx="280" cy="180" r="4"/><circle cx="340" cy="180" r="4"/><circle cx="400" cy="180" r="4"/><circle cx="460" cy="180" r="4"/><circle cx="520" cy="180" r="4"/><circle cx="580" cy="180" r="4"/>
+        <circle cx="160" cy="220" r="4"/><circle cx="220" cy="220" r="4"/><circle cx="280" cy="220" r="4"/><circle cx="340" cy="220" r="4"/><circle cx="400" cy="220" r="4"/><circle cx="460" cy="220" r="4"/><circle cx="520" cy="220" r="4"/><circle cx="580" cy="220" r="4"/>
+        <circle cx="160" cy="260" r="4"/><circle cx="220" cy="260" r="4"/><circle cx="280" cy="260" r="4"/><circle cx="340" cy="260" r="4"/><circle cx="400" cy="260" r="4"/><circle cx="460" cy="260" r="4"/><circle cx="520" cy="260" r="4"/><circle cx="580" cy="260" r="4"/>
+      </g>
+
+      <!-- Row decoder -->
+      <rect class="box-accent" x="20" y="60" width="80" height="220" rx="4"/>
+      <text x="60" y="160" text-anchor="middle" class="ttl">row</text>
+      <text x="60" y="178" text-anchor="middle" class="ttl">decoder</text>
+      <text x="60" y="200" text-anchor="middle" class="lbl">12 → 4096</text>
+
+      <!-- Sense amps -->
+      <rect class="box-warn" x="120" y="295" width="520" height="40" rx="4"/>
+      <text x="380" y="320" text-anchor="middle" class="ttl">sense amplifier row (one per bit line)</text>
+
+      <!-- Column decoder -->
+      <rect class="box-accent" x="120" y="345" width="520" height="25" rx="4"/>
+      <text x="380" y="362" text-anchor="middle" class="lbl">column decoder &amp; I/O — 8 → 256, picks one column for output</text>
+
+      <!-- Highlighted active row -->
+      <line x1="120" y1="180" x2="640" y2="180" stroke="#fbbf24" stroke-width="2.5"/>
+      <text x="650" y="184" class="lbl" fill="#fbbf24">← active row</text>
+
+      <text x="20" y="30" class="lbl">word lines drive horizontally (rows)</text>
+      <text x="380" y="30" text-anchor="middle" class="lbl">bit lines drop vertically (columns)</text>
+    </svg>
+    <div class="caption">Figure 2 — Tiny example: a 6-row × 8-column array. Real arrays are 4096 × 256 or larger. The row decoder picks one word line at a time. All 8 sense amps then read all 8 cells in that row in parallel.</div>
+  </div>
+
+  <h3>Why row-then-column?</h3>
+  <p>You might ask: why not just give the chip a single 20-bit address and have it read one bit? The answer is: <strong>physics</strong>.</p>
+  <ul>
+    <li>The cell capacitor is so tiny that pulling charge off of it onto the bit line produces only ~100 mV of swing. Detecting that requires a careful, slow sense amp. You don't want to rebuild the sense amp for every single bit access.</li>
+    <li>It's much more efficient to <strong>read an entire row at once</strong> — all cells along one word line simultaneously, into a parallel array of sense amps — and then pick which column you actually want from the result.</li>
+    <li>The "read" of the row leaves the row's bits sitting in the sense amps. As long as the row stays active, you can read different columns from those sense amps in fast succession (no need to re-disturb the cells). This is the basis of <strong>burst mode</strong>: the row's worth of data is already there; just stream successive columns.</li>
+  </ul>
+
+  <p>So the address gets split: high bits select a <strong>row</strong>, low bits select a <strong>column</strong>. You give the chip the row first (with the ACTIVE command), wait for it to read the row into the sense amps (tRCD nanoseconds), then give it the column (with the READ command), wait for the column mux to deliver the bit (CAS latency), and finally get the data on the DQ pins.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="senseamp">
+  <h2><span class="num">05</span>Sense amplifiers and the row buffer</h2>
+  <p class="lede">The sense amps aren't just a passive part of the read path — they ARE the row buffer that makes burst access possible.</p>
+
+  <h3>The pre-charge → activate → restore cycle</h3>
+  <p>Here's the full life of a row open, in slow motion:</p>
+
+  <ol>
+    <li><strong>Pre-charge (idle state).</strong> Every bit line in the array is held at exactly <code>VDD/2</code> by a balancing transistor. The sense amps are inactive. No row is selected.</li>
+    <li><strong>ACTIVE command.</strong> The row decoder asserts one word line. All cells along that row connect their capacitors to their bit lines.</li>
+    <li><strong>Charge sharing.</strong> Each cell&apos;s charge spreads onto its bit line. If the cell stored 1 (cap full of charge), the bit line voltage rises slightly above <code>VDD/2</code>. If it stored 0, the bit line drops slightly below. The shift is on the order of ±50–100 mV.</li>
+    <li><strong>Sense amp wakes up.</strong> The sense amps are differential — each compares its bit line against a reference. They detect the tiny shift and rapidly amplify it: the slightly-high bit lines get pulled to <code>VDD</code>, the slightly-low ones get pulled to <code>0 V</code>.</li>
+    <li><strong>Restore.</strong> Now the bit line is at full <code>VDD</code> or <code>0 V</code>, and the access transistor is still on (the word line is still high), so the cell capacitor recharges to its full original value. The destructive read has been undone.</li>
+    <li><strong>Row open state.</strong> The sense amps now hold the entire row's worth of data — 256 bits in the case of HY57V641620. The chip can now respond to READ or WRITE commands by selecting individual columns from this row buffer in just a few nanoseconds, without touching the underlying capacitors again.</li>
+    <li><strong>PRECHARGE command.</strong> Word line goes low (cells are isolated). All bit lines are equalized back to <code>VDD/2</code>. The chip is back to idle, ready to open a different row.</li>
+  </ol>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 220" width="720" height="220" xmlns="http://www.w3.org/2000/svg">
+      <text x="20" y="30" class="lbl">bit line voltage</text>
+
+      <!-- Time axis -->
+      <line x1="100" y1="170" x2="700" y2="170" stroke="var(--muted)" stroke-width="1"/>
+      <text x="100" y="190" text-anchor="middle" class="small">PRE-CHARGE</text>
+      <text x="220" y="190" text-anchor="middle" class="small">ACTIVE issued</text>
+      <text x="340" y="190" text-anchor="middle" class="small">charge share</text>
+      <text x="460" y="190" text-anchor="middle" class="small">sense amp fires</text>
+      <text x="580" y="190" text-anchor="middle" class="small">restore complete</text>
+      <text x="680" y="190" text-anchor="middle" class="small">tRCD met</text>
+
+      <!-- VDD / VDD-2 / 0 reference lines -->
+      <line x1="100" y1="50"  x2="700" y2="50"  class="gridline"/>
+      <text x="710" y="54" class="small">VDD</text>
+      <line x1="100" y1="110" x2="700" y2="110" class="gridline"/>
+      <text x="710" y="114" class="small">VDD/2</text>
+      <line x1="100" y1="170" x2="700" y2="170" class="gridline"/>
+      <text x="710" y="174" class="small">0 V</text>
+
+      <!-- Bit line trace (storing a 1) -->
+      <path d="M100 110 L220 110 L340 95 L460 50 L700 50" stroke="#6ee7b7" stroke-width="2" fill="none"/>
+      <text x="110" y="105" class="lbl" fill="#6ee7b7">cell stored 1</text>
+
+      <!-- Bit line trace (storing a 0) -->
+      <path d="M100 110 L220 110 L340 125 L460 170 L700 170" stroke="#fbbf24" stroke-width="2" fill="none"/>
+      <text x="110" y="148" class="lbl" fill="#fbbf24">cell stored 0</text>
+    </svg>
+    <div class="caption">Figure 3 — Bit line voltage during a row activation. Both lines start at VDD/2 (pre-charged). When the cell connects, charge sharing nudges the line up or down by ~100 mV. The sense amp then drives it to a full rail. After this point, the cell is restored to full charge.</div>
+  </div>
+
+  <p class="aside note"><strong>The "row buffer" mental model.</strong> Once a row is active, think of it as a 256-bit register sitting in the chip. Any number of READs to columns within that row are essentially accesses to that register and are very fast (CAS latency only). Switching to a different row is expensive: precharge → activate → restore → wait. This is why <em>open-page</em> SDRAM controllers try to keep rows open across accesses, and why our random-access workload uses a <em>close-page</em> policy: random accesses miss the open row most of the time anyway.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="sync">
+  <h2><span class="num">06</span>Why "synchronous" — SDRAM vs older async DRAM</h2>
+  <p class="lede">For two decades, DRAM was asynchronous — you'd drive control pins and the chip would respond after some unspecified-but-bounded delay. SDRAM changed that.</p>
+
+  <h3>Async DRAM (1970s–1990s)</h3>
+  <p>The original DRAM chips had no clock pin. You'd drive RAS_n low (latching the row address), wait some nanoseconds, drive CAS_n low (latching the column address), wait some more, then read the DQ pin. The chip's response time was a published min/max range, and your controller had to use delay lines or trial-and-error to know when to capture the data. Crude.</p>
+
+  <h3>SDRAM (1997 onward)</h3>
+  <p>SDRAM adds a clock pin (CLK). Now everything is sampled on a rising clock edge:</p>
+  <ul>
+    <li>Commands are encoded by the state of CS_n / RAS_n / CAS_n / WE_n on a clock edge. (You'll see exactly how in §10.)</li>
+    <li>Read data appears on DQ a fixed number of clock edges after the READ command. This number is called the <strong>CAS latency</strong>, and it's programmable: usually 2 or 3.</li>
+    <li>Bursts: a single READ command produces 1, 2, 4, or 8 consecutive data words on consecutive clock edges, with no further commands needed. The chip auto-increments the column counter internally.</li>
+  </ul>
+
+  <p>This is huge for the controller designer, because everything becomes <em>countable in clock cycles</em> instead of "wait at least 35 nanoseconds and pray." You can build a simple state machine that counts cycles between commands, and as long as the cycle counts are big enough to cover the chip's worst-case ns timing, everything just works.</p>
+
+  <p>Later evolutions kept this model and just made the clock faster:</p>
+  <table>
+    <tr><th>Generation</th><th>Clock</th><th>Beats per clock</th><th>Mode register</th></tr>
+    <tr><td>SDR SDRAM</td><td class="mono">66–166 MHz</td><td>1 (rising edge only)</td><td>simple</td></tr>
+    <tr><td>DDR (DDR1)</td><td class="mono">100–200 MHz</td><td>2 (both edges)</td><td>+ extended mode reg</td></tr>
+    <tr><td>DDR2</td><td class="mono">200–533 MHz</td><td>2 + on-die termination, 4-bit prefetch</td><td>+ ODT, OCD</td></tr>
+    <tr><td>DDR3</td><td class="mono">400–1066 MHz</td><td>2, 8-bit prefetch</td><td>+ leveling, ZQ cal</td></tr>
+    <tr><td>DDR4 / DDR5</td><td class="mono">1.6+ GHz</td><td>2, bank groups, more banks</td><td>+ training, CRC, on-die ECC</td></tr>
+  </table>
+
+  <p>The important thing for us: <strong>the underlying cell physics, banks, sense amps, and command set are essentially the same from SDR through DDR5.</strong> What gets layered on top is faster I/O electronics, double-edge data, prefetch buffers, and link training. If you understand SDR, every subsequent generation is "the same protocol with more pin-level engineering."</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="pinout">
+  <h2><span class="num">07</span>Pinout and signals</h2>
+  <p class="lede">A real SDR SDRAM chip has about 50 pins. Here's every one of them, grouped by purpose.</p>
+
+  <table>
+    <tr><th>Pin(s)</th><th>Direction</th><th>What it does</th></tr>
+    <tr><td class="mono">CLK</td><td>in</td><td>The system clock. Everything in the chip is sampled on the rising edge.</td></tr>
+    <tr><td class="mono">CKE</td><td>in</td><td>Clock Enable. When low, the chip ignores CLK (used for power-down). Hold high in normal use.</td></tr>
+    <tr><td class="mono">CS_n</td><td>in</td><td>Chip Select. When high, all commands are ignored. Used in multi-chip systems to address one chip at a time.</td></tr>
+    <tr><td class="mono">RAS_n</td><td>in</td><td>Row Address Strobe. Part of the command encoding (see §10). Despite the name, on SDRAM it's just one of four command bits, not a real strobe.</td></tr>
+    <tr><td class="mono">CAS_n</td><td>in</td><td>Column Address Strobe. Same — part of command encoding, name is a holdover from async DRAM.</td></tr>
+    <tr><td class="mono">WE_n</td><td>in</td><td>Write Enable. The fourth command bit.</td></tr>
+    <tr><td class="mono">BA[1:0]</td><td>in</td><td>Bank Address. Selects which of the 4 banks the command applies to.</td></tr>
+    <tr><td class="mono">A[12:0]</td><td>in</td><td>Address bus. Multiplexed: carries row address during ACTIVE, column address during READ/WRITE, and config bits during LOAD-MODE-REGISTER.</td></tr>
+    <tr><td class="mono">DQ[15:0]</td><td>in / out</td><td>The 16 data pins. Bidirectional. Driven by the chip during reads, by the controller during writes.</td></tr>
+    <tr><td class="mono">DQM[1:0] / LDQM, UDQM</td><td>in</td><td>Data Mask. Two bits, one per byte of the 16-bit data bus. During writes: masks (disables) the corresponding byte. During reads: tri-states the corresponding DQ byte.</td></tr>
+    <tr><td class="mono">VDD, VSS, VDDQ, VSSQ</td><td>—</td><td>Power and ground. VDDQ/VSSQ are separate "quiet" supplies for the I/O ring to reduce noise on the core voltage.</td></tr>
+  </table>
+
+  <p>So the actual interface is just <strong>4 command bits</strong> (CS, RAS, CAS, WE), <strong>2 bank bits</strong>, <strong>13 address bits</strong>, <strong>16 data bits</strong>, <strong>2 byte-mask bits</strong>, and a clock. Conceptually small. The hard part is the protocol you drive across those wires.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="banks">
+  <h2><span class="num">08</span>Banks — chip-level parallelism</h2>
+  <p class="lede">Modern SDRAM chips contain multiple independent arrays called banks. They share the I/O pins but have separate row buffers and can be in different states simultaneously. This is the chip's only mechanism for hiding the cost of switching rows.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 360" width="720" height="360" xmlns="http://www.w3.org/2000/svg">
+      <!-- Four banks -->
+      <g>
+        <rect class="box-accent" x="60"  y="50" width="140" height="120" rx="4"/>
+        <text x="130" y="80" text-anchor="middle" class="ttl">Bank 0</text>
+        <text x="130" y="100" text-anchor="middle" class="lbl">4096 rows × 256 cols × 16 bits</text>
+        <text x="130" y="120" text-anchor="middle" class="small">row buffer (open row): row 12</text>
+        <text x="130" y="138" text-anchor="middle" class="small">state: ACTIVE</text>
+      </g>
+      <g>
+        <rect class="box" x="220" y="50" width="140" height="120" rx="4"/>
+        <text x="290" y="80" text-anchor="middle" class="ttl">Bank 1</text>
+        <text x="290" y="100" text-anchor="middle" class="lbl">4096 × 256 × 16</text>
+        <text x="290" y="120" text-anchor="middle" class="small">no row open</text>
+        <text x="290" y="138" text-anchor="middle" class="small">state: PRECHARGED</text>
+      </g>
+      <g>
+        <rect class="box-warn" x="380" y="50" width="140" height="120" rx="4"/>
+        <text x="450" y="80" text-anchor="middle" class="ttl">Bank 2</text>
+        <text x="450" y="100" text-anchor="middle" class="lbl">4096 × 256 × 16</text>
+        <text x="450" y="120" text-anchor="middle" class="small">opening row 7</text>
+        <text x="450" y="138" text-anchor="middle" class="small">state: ACTIVATING</text>
+      </g>
+      <g>
+        <rect class="box" x="540" y="50" width="140" height="120" rx="4"/>
+        <text x="610" y="80" text-anchor="middle" class="ttl">Bank 3</text>
+        <text x="610" y="100" text-anchor="middle" class="lbl">4096 × 256 × 16</text>
+        <text x="610" y="120" text-anchor="middle" class="small">no row open</text>
+        <text x="610" y="138" text-anchor="middle" class="small">state: PRECHARGED</text>
+      </g>
+
+      <!-- Shared I/O bus -->
+      <rect class="box-accent" x="60" y="210" width="620" height="40" rx="4"/>
+      <text x="370" y="234" text-anchor="middle" class="ttl">Shared 16-bit DQ bus, command pins, address pins, sense-amp output mux</text>
+
+      <!-- Connections -->
+      <line x1="130" y1="170" x2="130" y2="210" stroke="var(--muted)" stroke-width="1.5"/>
+      <line x1="290" y1="170" x2="290" y2="210" stroke="var(--muted)" stroke-width="1.5"/>
+      <line x1="450" y1="170" x2="450" y2="210" stroke="var(--muted)" stroke-width="1.5"/>
+      <line x1="610" y1="170" x2="610" y2="210" stroke="var(--muted)" stroke-width="1.5"/>
+
+      <text x="60" y="290" class="lbl">Key insight: all four banks share the I/O pins, BUT each has its own row buffer.</text>
+      <text x="60" y="310" class="lbl">You can have row 12 open in bank 0 and simultaneously start opening row 7 in bank 2.</text>
+      <text x="60" y="330" class="lbl">Then read from either, alternating, without paying the precharge/activate cost twice.</text>
+    </svg>
+    <div class="caption">Figure 4 — A 4-bank SDRAM chip. Each bank is a complete independent array. They take turns using the shared command, address, and data buses, but their internal row state is independent.</div>
+  </div>
+
+  <h3>Why 4 banks (and not 1, or 16)?</h3>
+  <ul>
+    <li><strong>1 bank:</strong> every random access pays the full ACTIVE+READ+PRECHARGE cost. No way to overlap.</li>
+    <li><strong>4 banks (typical SDR):</strong> sweet spot for the era. You can be activating a row in one bank while reading from another, hiding the activate latency. Doubles or triples effective bandwidth on streaming workloads.</li>
+    <li><strong>8 banks (DDR3) / 16 banks (DDR4 in bank groups):</strong> as clock speeds rise, you need more banks to keep the I/O pins busy without bank conflicts. The arithmetic is "you need enough banks that you can always find one ready to read while the others are activating/precharging."</li>
+  </ul>
+
+  <h3>Bank-level rules</h3>
+  <ul>
+    <li>You can only have <strong>one row open per bank</strong> at a time. Opening a second row in the same bank requires precharging the first one.</li>
+    <li>Different banks can be in totally different states. The chip enforces per-bank timing.</li>
+    <li>The address pins, data pins, and command pins are <strong>shared</strong> — only one command can be issued per clock cycle, and only one bank can drive the data bus at a time.</li>
+    <li>Commands like ACTIVE and PRECHARGE explicitly carry a bank address (BA[1:0]). The READ/WRITE commands also carry one and operate on whichever row is currently open in that bank.</li>
+  </ul>
+
+  <p class="aside note"><strong>Our controller doesn't exploit banks.</strong> We use a close-page policy with no per-bank state tracking — every transaction does ACTIVE → READ/WRITE → PRECHARGE on whatever bank the address falls into, then leaves the bank precharged. This sacrifices the bank-level parallelism trick to keep the FSM simple. For a random-access workload like Doom's heap, the wins from bank tracking are small (hit rate of "the right row is already open" is &lt;5%). For a streaming workload like a video framebuffer scan, bank interleaving would matter much more.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="bankfsm">
+  <h2><span class="num">09</span>Bank state machine</h2>
+  <p class="lede">From the chip's point of view, every bank lives in one of a small number of states. Knowing these states is the key to reading the protocol.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 380" width="720" height="380" xmlns="http://www.w3.org/2000/svg">
+      <!-- States -->
+      <ellipse cx="360" cy="60" rx="80" ry="28" fill="#1a2230" stroke="var(--accent-2)" stroke-width="1.5"/>
+      <text x="360" y="66" text-anchor="middle" class="ttl">IDLE / PRECHARGED</text>
+
+      <ellipse cx="360" cy="180" rx="80" ry="28" fill="#1a2230" stroke="var(--accent-2)" stroke-width="1.5"/>
+      <text x="360" y="178" text-anchor="middle" class="ttl">ROW ACTIVE</text>
+      <text x="360" y="194" text-anchor="middle" class="small">(row buffer holds data)</text>
+
+      <ellipse cx="160" cy="280" rx="70" ry="24" fill="#0e2418" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="160" y="285" text-anchor="middle" class="ttl">READING</text>
+
+      <ellipse cx="560" cy="280" rx="70" ry="24" fill="#0e2418" stroke="var(--accent)" stroke-width="1.5"/>
+      <text x="560" y="285" text-anchor="middle" class="ttl">WRITING</text>
+
+      <!-- Transitions -->
+      <path d="M360 88 L360 152" class="arrow-accent"/>
+      <text x="370" y="128" class="lbl" fill="#6ee7b7">ACTIVE</text>
+      <text x="370" y="142" class="small">+ tRCD</text>
+
+      <path d="M280 200 Q200 240 180 256" class="arrow-accent"/>
+      <text x="180" y="232" class="lbl" fill="#6ee7b7">READ</text>
+
+      <path d="M440 200 Q540 240 540 256" class="arrow-accent"/>
+      <text x="500" y="232" class="lbl" fill="#6ee7b7">WRITE</text>
+
+      <path d="M180 304 Q280 340 360 210" class="arrow"/>
+      <text x="220" y="335" class="small">burst done</text>
+
+      <path d="M540 304 Q440 340 360 210" class="arrow"/>
+      <text x="430" y="335" class="small">burst done + tDPL</text>
+
+      <path d="M310 178 Q180 130 320 78" class="arrow-warn"/>
+      <text x="180" y="115" class="lbl" fill="#fbbf24">PRECHARGE</text>
+      <text x="180" y="129" class="small">+ tRP</text>
+
+      <text x="20" y="30" class="lbl">From IDLE, only ACTIVE is meaningful.</text>
+      <text x="20" y="350" class="lbl">From ROW ACTIVE, you can issue READ, WRITE, or PRECHARGE — but tRAS must elapse before precharge.</text>
+      <text x="20" y="370" class="lbl">REFRESH and LOAD-MODE-REGISTER are only legal when ALL banks are IDLE.</text>
+    </svg>
+    <div class="caption">Figure 5 — Per-bank state machine. The chip enforces these transitions; trying to issue a READ while the bank is IDLE or a PRECHARGE before tRAS elapses will produce undefined behavior.</div>
+  </div>
+
+  <p>This is the key abstraction: <strong>the protocol is just the grammar of legal state transitions</strong>, and most of the timing parameters are minimum dwell times in particular states.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="commands">
+  <h2><span class="num">10</span>The command set</h2>
+  <p class="lede">At every rising clock edge, the chip looks at four control pins and decodes them as one of 8 commands. That's the entire instruction set of an SDRAM.</p>
+
+  <table>
+    <tr><th>Command</th><th>CS_n</th><th>RAS_n</th><th>CAS_n</th><th>WE_n</th><th>What it does</th></tr>
+    <tr><td><strong>NOP</strong> (No Operation)</td><td class="mono">0</td><td class="mono">1</td><td class="mono">1</td><td class="mono">1</td><td>Do nothing this cycle. The default between operations.</td></tr>
+    <tr><td><strong>ACTIVE</strong></td><td class="mono">0</td><td class="mono">0</td><td class="mono">1</td><td class="mono">1</td><td>Open a row. Bank address from BA[1:0], row address from A[11:0]. Triggers the sense amps to read the row into the row buffer. Wait <code>tRCD</code> after this.</td></tr>
+    <tr><td><strong>READ</strong></td><td class="mono">0</td><td class="mono">1</td><td class="mono">0</td><td class="mono">1</td><td>Read from the open row. Column address from A[7:0]. Data appears on DQ after CAS latency clocks. A10 is the auto-precharge flag.</td></tr>
+    <tr><td><strong>WRITE</strong></td><td class="mono">0</td><td class="mono">1</td><td class="mono">0</td><td class="mono">0</td><td>Write to the open row. Column address from A[7:0]. Data must be on DQ this same cycle. A10 is the auto-precharge flag.</td></tr>
+    <tr><td><strong>PRECHARGE</strong></td><td class="mono">0</td><td class="mono">0</td><td class="mono">1</td><td class="mono">0</td><td>Close the open row. A10 selects: 0 = precharge only this bank, 1 = precharge ALL banks. Wait <code>tRP</code> after this.</td></tr>
+    <tr><td><strong>AUTO-REFRESH</strong></td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">1</td><td>Refresh one row in every bank. Internal counter picks which row. ALL banks must be IDLE. Wait <code>tRFC</code>.</td></tr>
+    <tr><td><strong>LOAD-MODE-REGISTER</strong></td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td class="mono">0</td><td>Configure the chip. Mode bits come on A[12:0]. ALL banks must be IDLE. Wait <code>tMRD</code>.</td></tr>
+    <tr><td><strong>BURST-TERMINATE</strong></td><td class="mono">0</td><td class="mono">1</td><td class="mono">1</td><td class="mono">0</td><td>Stop an in-flight burst early. Useful for picking less data than the configured burst length.</td></tr>
+    <tr><td><em>(deselect)</em></td><td class="mono">1</td><td class="mono">×</td><td class="mono">×</td><td class="mono">×</td><td>CS_n high → command bus is ignored.</td></tr>
+  </table>
+
+  <p>When the controller wants to do nothing this cycle (because it's waiting for a timing parameter to elapse), it drives NOP. When it wants to do something, it drives the appropriate 4-bit pattern.</p>
+
+  <p class="aside note"><strong>Reading the names.</strong> RAS, CAS, and WE are leftovers from async DRAM where they were actual strobes. On SDRAM they're just the four bits of an opcode. Don't try to interpret them individually — read the table above as a lookup.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="addrmux">
+  <h2><span class="num">11</span>Address muxing — why one address bus does three jobs</h2>
+  <p class="lede">The same A[12:0] pins carry the row address, the column address, and the mode register bits — depending on what command is being issued.</p>
+
+  <p>Why? Because pins are expensive. A 32 MB chip with a flat address bus would need 24 address pins; muxing them down to 13 saves 11 pins per chip and matches what the controller has to drive.</p>
+
+  <h3>What's on A[12:0] during each command</h3>
+  <table>
+    <tr><th>Command</th><th>A[12]</th><th>A[11:10]</th><th>A[9:0]</th></tr>
+    <tr><td>ACTIVE</td><td colspan="3" class="mono">A[11:0] = row address (12 bits → picks 1 of 4096 rows). A[12] unused on this chip.</td></tr>
+    <tr><td>READ / WRITE</td><td>—</td><td>A10 = auto-precharge flag<br>A11 = unused</td><td class="mono">A[7:0] = column address (8 bits → 1 of 256 cols)</td></tr>
+    <tr><td>PRECHARGE</td><td>—</td><td>A10 = "all banks" flag<br>A11 = unused</td><td>—</td></tr>
+    <tr><td>LOAD-MODE-REGISTER</td><td colspan="3" class="mono">A[12:0] = mode register contents (see §19)</td></tr>
+  </table>
+
+  <p>Notice that <strong>A10</strong> has special meaning during READ/WRITE/PRECHARGE — it's the auto-precharge flag, not part of the column address. If you set A10 high during a READ, the chip automatically precharges the bank after the burst completes. This saves issuing a separate PRECHARGE command. Many simple controllers (and ours) ignore this and issue the PRECHARGE explicitly, because it's clearer in the FSM.</p>
+
+  <h3>Why this matters for the controller</h3>
+  <p>You can't drive the bit-line address pins as raw byte-addresses. You have to <strong>split the address yourself</strong> in the controller, present the row part during ACTIVE and the column part during READ/WRITE. Get the split wrong and you'll be writing data to the wrong physical location, which produces a chip whose first 1 KB looks fine but whose remaining 8 MB is interleaved in some surprising pattern.</p>
+
+  <pre><code><span class="cmt">// Splitting a 23-bit byte address for HY57V641620:</span>
+<span class="kw">wire</span> [<span class="num">22</span>:<span class="num">0</span>] byte_addr;          <span class="cmt">// what the CPU asks for</span>
+<span class="kw">wire</span> [<span class="num">1</span>:<span class="num">0</span>]  bank = byte_addr[<span class="num">22</span>:<span class="num">21</span>];
+<span class="kw">wire</span> [<span class="num">11</span>:<span class="num">0</span>] row  = byte_addr[<span class="num">20</span>:<span class="num">9</span>];
+<span class="kw">wire</span> [<span class="num">7</span>:<span class="num">0</span>]  col  = byte_addr[<span class="num">8</span>:<span class="num">1</span>];   <span class="cmt">// bit 0 is byte-within-16-bit-word</span>
+</code></pre>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="cl">
+  <h2><span class="num">12</span>CAS latency, explained from scratch</h2>
+  <p class="lede">CAS latency (CL) is the number of clock cycles between when you issue a READ command and when the first data appears on the DQ bus. It's the single most important number in the protocol after the t-parameters.</p>
+
+  <h3>Why is there latency at all?</h3>
+  <p>When the controller drives the READ command, the chip has to:</p>
+  <ol>
+    <li>Latch the column address from A[7:0]</li>
+    <li>Drive the column decoder (8-to-256 decoder) to select one column from the row buffer</li>
+    <li>Route the selected column's contents through the I/O multiplexer</li>
+    <li>Drive the off-chip output drivers strongly enough to produce a clean signal on the PCB DQ traces</li>
+  </ol>
+  <p>Each of those steps takes a few nanoseconds. The total can't fit in one clock cycle at high clock frequencies. So the chip says: "give me a few cycles and I'll have your data on the bus."</p>
+
+  <h3>Why is it programmable?</h3>
+  <p>Slower clocks → more time per cycle → fewer cycles needed for the same nanoseconds → smaller CL. Faster clocks → less time per cycle → more cycles needed → larger CL.</p>
+  <table>
+    <tr><th>Clock</th><th>Cycle time</th><th>CL=2 (40 ns total)</th><th>CL=3 (60 ns)</th></tr>
+    <tr><td class="mono">50 MHz</td><td class="mono">20 ns</td><td>✓ 40 ns &gt; chip's 18 ns access time</td><td>✓ even more margin</td></tr>
+    <tr><td class="mono">100 MHz</td><td class="mono">10 ns</td><td>✓ 20 ns &gt; chip's 18 ns access time</td><td>✓</td></tr>
+    <tr><td class="mono">133 MHz</td><td class="mono">7.5 ns</td><td>✗ 15 ns &lt; 18 ns access time</td><td>✓ 22.5 ns &gt; 18 ns</td></tr>
+    <tr><td class="mono">166 MHz</td><td class="mono">6 ns</td><td>✗</td><td>✓ 18 ns ≥ 18 ns (just barely)</td></tr>
+  </table>
+  <p>The chip's tAC (access time after CAS) is fixed in nanoseconds; the number of cycles to cover that depends on the clock period. Pick CL = ⌈tAC / tCK⌉, rounded to the nearest legal value (usually 2 or 3 for SDR).</p>
+
+  <p>You set CL once, in the mode register, during init. The chip then assumes you'll always wait that many cycles after every READ before sampling DQ.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 720 220" width="720" height="220" xmlns="http://www.w3.org/2000/svg">
+      <!-- Clock -->
+      <text x="20" y="40" class="lbl">CLK</text>
+      <path d="M60 50 L60 20 L120 20 L120 50 L180 50 L180 20 L240 20 L240 50 L300 50 L300 20 L360 20 L360 50 L420 50 L420 20 L480 20 L480 50 L540 50 L540 20 L600 20 L600 50 L660 50 L660 20 L700 20" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+
+      <!-- Cycle numbers -->
+      <text x="60" y="70" text-anchor="middle" class="small">0</text>
+      <text x="180" y="70" text-anchor="middle" class="small">1</text>
+      <text x="300" y="70" text-anchor="middle" class="small">2</text>
+      <text x="420" y="70" text-anchor="middle" class="small">3</text>
+      <text x="540" y="70" text-anchor="middle" class="small">4</text>
+      <text x="660" y="70" text-anchor="middle" class="small">5</text>
+
+      <!-- CMD -->
+      <text x="20" y="105" class="lbl">CMD</text>
+      <text x="60"  y="105" text-anchor="middle" class="lbl" fill="#fbbf24">READ</text>
+      <text x="180" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="300" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="420" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="540" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="660" y="105" text-anchor="middle" class="lbl">NOP</text>
+
+      <!-- DQ -->
+      <text x="20" y="155" class="lbl">DQ (CL=2)</text>
+      <line x1="55" y1="155" x2="295" y2="155" stroke="var(--dim)"/>
+      <rect x="295" y="145" width="120" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="355" y="160" text-anchor="middle" class="ttl" fill="#6ee7b7">data</text>
+
+      <text x="20" y="190" class="lbl">DQ (CL=3)</text>
+      <line x1="55" y1="190" x2="415" y2="190" stroke="var(--dim)"/>
+      <rect x="415" y="180" width="120" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="475" y="195" text-anchor="middle" class="ttl" fill="#6ee7b7">data</text>
+    </svg>
+    <div class="caption">Figure 6 — CAS latency. With CL=2, data appears on cycle 2 (counting from 0). With CL=3, on cycle 3. The READ command is the same; the difference is just how many NOPs you wait before sampling DQ.</div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="read">
+  <h2><span class="num">13</span>A read, cycle by cycle</h2>
+  <p class="lede">Now we put commands, banks, addresses, and CAS latency all together. This is what a single random read looks like on the wires.</p>
+
+  <p>Setup: bank is IDLE, we want to read the 16-bit word at <code>(bank=0, row=10, col=5)</code>. CL = 2. Burst length = 1.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 880 360" width="880" height="360" xmlns="http://www.w3.org/2000/svg">
+      <!-- Clock waveform -->
+      <text x="20" y="35" class="lbl">CLK</text>
+      <path d="M60 50 L60 20 L100 20 L100 50 L140 50 L140 20 L180 20 L180 50 L220 50 L220 20 L260 20 L260 50 L300 50 L300 20 L340 20 L340 50 L380 50 L380 20 L420 20 L420 50 L460 50 L460 20 L500 20 L500 50 L540 50 L540 20 L580 20 L580 50 L620 50 L620 20 L660 20 L660 50 L700 50 L700 20 L740 20 L740 50 L780 50 L780 20 L820 20 L820 50" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+
+      <!-- Cycle markers -->
+      <text x="60"  y="70" text-anchor="middle" class="small">0</text>
+      <text x="140" y="70" text-anchor="middle" class="small">1</text>
+      <text x="220" y="70" text-anchor="middle" class="small">2</text>
+      <text x="300" y="70" text-anchor="middle" class="small">3</text>
+      <text x="380" y="70" text-anchor="middle" class="small">4</text>
+      <text x="460" y="70" text-anchor="middle" class="small">5</text>
+      <text x="540" y="70" text-anchor="middle" class="small">6</text>
+      <text x="620" y="70" text-anchor="middle" class="small">7</text>
+      <text x="700" y="70" text-anchor="middle" class="small">8</text>
+      <text x="780" y="70" text-anchor="middle" class="small">9</text>
+
+      <!-- Vertical guides -->
+      <line x1="60"  y1="80" x2="60"  y2="320" class="gridline"/>
+      <line x1="140" y1="80" x2="140" y2="320" class="gridline"/>
+      <line x1="220" y1="80" x2="220" y2="320" class="gridline"/>
+      <line x1="300" y1="80" x2="300" y2="320" class="gridline"/>
+      <line x1="380" y1="80" x2="380" y2="320" class="gridline"/>
+      <line x1="460" y1="80" x2="460" y2="320" class="gridline"/>
+      <line x1="540" y1="80" x2="540" y2="320" class="gridline"/>
+
+      <!-- CMD row -->
+      <text x="20" y="105" class="lbl">CMD</text>
+      <text x="60"  y="105" text-anchor="middle" class="lbl" fill="#fbbf24">ACT</text>
+      <text x="140" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="220" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">RD</text>
+      <text x="300" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="380" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="460" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">PRE</text>
+      <text x="540" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="620" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="700" y="105" text-anchor="middle" class="lbl">…</text>
+
+      <!-- BA row -->
+      <text x="20" y="135" class="lbl">BA[1:0]</text>
+      <text x="60"  y="135" text-anchor="middle" class="ttl">0</text>
+      <text x="220" y="135" text-anchor="middle" class="ttl">0</text>
+      <text x="460" y="135" text-anchor="middle" class="ttl">0</text>
+
+      <!-- A[12:0] row -->
+      <text x="20" y="165" class="lbl">A[12:0]</text>
+      <text x="60"  y="165" text-anchor="middle" class="ttl">row=10</text>
+      <text x="220" y="165" text-anchor="middle" class="ttl">col=5</text>
+      <text x="460" y="165" text-anchor="middle" class="ttl">A10=1</text>
+
+      <!-- DQ row -->
+      <text x="20" y="200" class="lbl">DQ[15:0]</text>
+      <line x1="55" y1="200" x2="375" y2="200" stroke="var(--dim)"/>
+      <rect x="375" y="190" width="80" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="415" y="205" text-anchor="middle" class="ttl" fill="#6ee7b7">DATA</text>
+      <line x1="455" y1="200" x2="820" y2="200" stroke="var(--dim)"/>
+
+      <!-- Phase annotations -->
+      <line x1="60"  y1="240" x2="220" y2="240" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="140" y="258" text-anchor="middle" class="small" fill="#fbbf24">tRCD (ACT→RD)</text>
+
+      <line x1="220" y1="280" x2="380" y2="280" stroke="#60a5fa" stroke-width="1.5"/>
+      <text x="300" y="298" text-anchor="middle" class="small" fill="#60a5fa">CL=2 (RD→data)</text>
+
+      <line x1="220" y1="320" x2="460" y2="320" stroke="#6ee7b7" stroke-width="1.5"/>
+      <text x="340" y="340" text-anchor="middle" class="small" fill="#6ee7b7">tRAS min (must elapse before PRECHARGE)</text>
+    </svg>
+    <div class="caption">Figure 7 — Anatomy of a single 16-bit random read. Cycle 0: ACTIVE with row 10. Cycle 2: READ with col 5 (waited tRCD = 2 cyc here, since 1 cyc + safety). Cycle 4: data appears on DQ (CL = 2 cycles after the READ). Cycle 5: PRECHARGE (also tRAS min has elapsed). Total: 6 cycles for one 16-bit word, including the necessary teardown.</div>
+  </div>
+
+  <p>For our 32-bit CPU, we issue burst length = 2 instead of 1, and the chip puts two consecutive 16-bit beats on cycles 4 and 5. We capture both into a 32-bit register and present them to the CPU as one 32-bit word.</p>
+
+  <p class="aside note"><strong>Read this diagram until it makes sense.</strong> Every other waveform in this tutorial is a variation on it: writes look like this with the data going the other way; bursts look like this with more DQ cells; refreshes look like this without any address. Once you can read this one, you can read them all.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="write">
+  <h2><span class="num">14</span>A write, cycle by cycle</h2>
+  <p class="lede">Writes are simpler than reads in one way (no CAS latency on the data — it goes out the same cycle as the WRITE command) and harder in another (you have to wait tDPL after the data before you can precharge).</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 880 320" width="880" height="320" xmlns="http://www.w3.org/2000/svg">
+      <text x="20" y="35" class="lbl">CLK</text>
+      <path d="M60 50 L60 20 L100 20 L100 50 L140 50 L140 20 L180 20 L180 50 L220 50 L220 20 L260 20 L260 50 L300 50 L300 20 L340 20 L340 50 L380 50 L380 20 L420 20 L420 50 L460 50 L460 20 L500 20 L500 50 L540 50 L540 20 L580 20 L580 50 L620 50 L620 20 L660 20 L660 50 L700 50 L700 20 L740 20 L740 50" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+
+      <text x="60"  y="70" text-anchor="middle" class="small">0</text>
+      <text x="140" y="70" text-anchor="middle" class="small">1</text>
+      <text x="220" y="70" text-anchor="middle" class="small">2</text>
+      <text x="300" y="70" text-anchor="middle" class="small">3</text>
+      <text x="380" y="70" text-anchor="middle" class="small">4</text>
+      <text x="460" y="70" text-anchor="middle" class="small">5</text>
+      <text x="540" y="70" text-anchor="middle" class="small">6</text>
+      <text x="620" y="70" text-anchor="middle" class="small">7</text>
+
+      <line x1="60"  y1="80" x2="60"  y2="280" class="gridline"/>
+      <line x1="220" y1="80" x2="220" y2="280" class="gridline"/>
+      <line x1="380" y1="80" x2="380" y2="280" class="gridline"/>
+      <line x1="460" y1="80" x2="460" y2="280" class="gridline"/>
+
+      <text x="20" y="105" class="lbl">CMD</text>
+      <text x="60"  y="105" text-anchor="middle" class="lbl" fill="#fbbf24">ACT</text>
+      <text x="140" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="220" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">WR</text>
+      <text x="300" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="380" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="460" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">PRE</text>
+      <text x="540" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="620" y="105" text-anchor="middle" class="lbl">NOP</text>
+
+      <text x="20" y="135" class="lbl">A[12:0]</text>
+      <text x="60"  y="135" text-anchor="middle" class="ttl">row=10</text>
+      <text x="220" y="135" text-anchor="middle" class="ttl">col=5</text>
+
+      <text x="20" y="170" class="lbl">DQ[15:0]</text>
+      <rect x="195" y="160" width="80" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="235" y="175" text-anchor="middle" class="ttl" fill="#6ee7b7">DATA</text>
+      <text x="285" y="195" class="small">↑ data on the bus same cycle as WR</text>
+
+      <text x="20" y="225" class="lbl">DQM[1:0]</text>
+      <text x="220" y="225" text-anchor="middle" class="ttl">00</text>
+      <text x="290" y="225" class="small">(both bytes enabled — full halfword write)</text>
+
+      <line x1="220" y1="265" x2="380" y2="265" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="300" y="282" text-anchor="middle" class="small" fill="#fbbf24">tDPL (write recovery)</text>
+
+      <line x1="60" y1="300" x2="220" y2="300" stroke="var(--accent-2)" stroke-width="1.5"/>
+      <text x="140" y="316" text-anchor="middle" class="small" fill="#60a5fa">tRCD</text>
+    </svg>
+    <div class="caption">Figure 8 — A single 16-bit write. The data appears on DQ the same cycle as the WRITE command (no CL on writes). After the last data beat, tDPL must elapse before PRECHARGE — this is the time the cell capacitors need to absorb the new value before you close the row.</div>
+  </div>
+
+  <h3>Why no CAS latency on writes?</h3>
+  <p>Because the data direction is opposite. On a read, the chip has to fetch from the row buffer, mux, and drive the off-chip pins — that's the latency. On a write, the controller is the one driving DQ, so the data is already there when the WRITE command lands. The chip just latches it on the rising edge and stores it in the row buffer (and through to the cells, eventually).</p>
+
+  <h3>Write recovery (tDPL / tWR)</h3>
+  <p>The write doesn't actually finish when you put the data on DQ. The cell capacitors need ~10–15 ns to charge up to the new value. If you precharge the row before that's complete, the new value is lost (the bit lines get equalized to <code>VDD/2</code> while the cap is still charging). So the spec defines <code>tDPL</code> (sometimes called <code>tWR</code>) as the minimum delay from the last data beat to the next PRECHARGE on the same bank.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="burst">
+  <h2><span class="num">15</span>Burst mode</h2>
+  <p class="lede">A single READ or WRITE command produces multiple consecutive data beats with no further commands. This is how SDRAM gets its bandwidth.</p>
+
+  <p>Programmable burst lengths: 1, 2, 4, 8, or full-page (read the whole row in one command). You set this once in the mode register at init time.</p>
+
+  <h3>What "burst" actually means</h3>
+  <p>When you issue a READ to column 5 with burst length 4, the chip's column counter starts at 5 and auto-increments. On consecutive cycles after the CAS latency, you get DQ values for columns 5, 6, 7, 8 — without you having to issue any more commands.</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 880 240" width="880" height="240" xmlns="http://www.w3.org/2000/svg">
+      <text x="20" y="35" class="lbl">CLK</text>
+      <path d="M60 50 L60 20 L100 20 L100 50 L140 50 L140 20 L180 20 L180 50 L220 50 L220 20 L260 20 L260 50 L300 50 L300 20 L340 20 L340 50 L380 50 L380 20 L420 20 L420 50 L460 50 L460 20 L500 20 L500 50 L540 50 L540 20 L580 20 L580 50 L620 50 L620 20 L660 20 L660 50" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+      <text x="60"  y="70" text-anchor="middle" class="small">0</text>
+      <text x="140" y="70" text-anchor="middle" class="small">1</text>
+      <text x="220" y="70" text-anchor="middle" class="small">2</text>
+      <text x="300" y="70" text-anchor="middle" class="small">3</text>
+      <text x="380" y="70" text-anchor="middle" class="small">4</text>
+      <text x="460" y="70" text-anchor="middle" class="small">5</text>
+      <text x="540" y="70" text-anchor="middle" class="small">6</text>
+      <text x="620" y="70" text-anchor="middle" class="small">7</text>
+
+      <line x1="60"  y1="80" x2="60"  y2="220" class="gridline"/>
+      <line x1="140" y1="80" x2="140" y2="220" class="gridline"/>
+      <line x1="220" y1="80" x2="220" y2="220" class="gridline"/>
+      <line x1="300" y1="80" x2="300" y2="220" class="gridline"/>
+      <line x1="380" y1="80" x2="380" y2="220" class="gridline"/>
+      <line x1="460" y1="80" x2="460" y2="220" class="gridline"/>
+      <line x1="540" y1="80" x2="540" y2="220" class="gridline"/>
+      <line x1="620" y1="80" x2="620" y2="220" class="gridline"/>
+
+      <text x="20" y="105" class="lbl">CMD</text>
+      <text x="60"  y="105" text-anchor="middle" class="lbl" fill="#fbbf24">ACT</text>
+      <text x="140" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="220" y="105" text-anchor="middle" class="lbl" fill="#fbbf24">RD</text>
+      <text x="300" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="380" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="460" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="540" y="105" text-anchor="middle" class="lbl">NOP</text>
+      <text x="620" y="105" text-anchor="middle" class="lbl">NOP</text>
+
+      <text x="20" y="160" class="lbl">DQ[15:0]</text>
+      <line x1="55" y1="160" x2="375" y2="160" stroke="var(--dim)"/>
+      <rect x="375" y="150" width="60" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="405" y="165" text-anchor="middle" class="ttl" fill="#6ee7b7">D5</text>
+      <rect x="455" y="150" width="60" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="485" y="165" text-anchor="middle" class="ttl" fill="#6ee7b7">D6</text>
+      <rect x="535" y="150" width="60" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="565" y="165" text-anchor="middle" class="ttl" fill="#6ee7b7">D7</text>
+      <rect x="615" y="150" width="60" height="20" fill="#0e2418" stroke="#6ee7b7"/>
+      <text x="645" y="165" text-anchor="middle" class="ttl" fill="#6ee7b7">D8</text>
+
+      <text x="20" y="210" class="lbl">→ Single READ command, 4 consecutive data words. No further commands needed.</text>
+    </svg>
+    <div class="caption">Figure 9 — A burst-of-4 read with CL=2. One READ command on cycle 2 produces data on cycles 4, 5, 6, 7. The chip increments the column internally; you stay in NOP for all four data cycles.</div>
+  </div>
+
+  <h3>Why bursts are faster</h3>
+  <p>Compare bandwidth:</p>
+  <ul>
+    <li><strong>4 single-word reads</strong> with full ACTIVE/PRECHARGE each: ~24 cycles for 4 words</li>
+    <li><strong>1 burst-of-4 read</strong>: ~8 cycles for 4 words</li>
+  </ul>
+  <p>Bursts are 3× faster because they amortize the ACTIVE and CAS-latency costs across multiple data beats. This is the entire reason caches with multi-word lines work so well with DRAM: the cache line is 4× larger than what you "need", but the extra words come almost for free because you're already paying the activate cost.</p>
+
+  <h3>Burst lengths and burst types</h3>
+  <ul>
+    <li><strong>Sequential burst:</strong> column counter increments by 1. Most common.</li>
+    <li><strong>Interleaved burst:</strong> counter follows a specific XOR-based pattern. Used by some CPU caches that fetch the requested word first, then the rest of the cache line out of order. Rare on simple controllers.</li>
+    <li><strong>Burst lengths 1, 2, 4, 8:</strong> standard. Set in the mode register.</li>
+    <li><strong>Full-page burst:</strong> reads the entire row buffer (256 words on our chip) until you issue BURST-TERMINATE or PRECHARGE. Useful for streaming workloads (DMA, video).</li>
+  </ul>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="dqm">
+  <h2><span class="num">16</span>DQM — byte masking</h2>
+  <p class="lede">DQM lets you write a single byte (or read with one byte tri-stated) on a 16-bit chip. It's the SDRAM equivalent of byte enables.</p>
+
+  <p>The HY57V641620 has 2 DQM pins, one per byte of the 16-bit data bus:</p>
+  <table>
+    <tr><th>Pin</th><th>Covers</th></tr>
+    <tr><td class="mono">LDQM (DQM[0])</td><td>DQ[7:0] — the low byte</td></tr>
+    <tr><td class="mono">UDQM (DQM[1])</td><td>DQ[15:8] — the high byte</td></tr>
+  </table>
+
+  <h3>Write usage</h3>
+  <p>During a WRITE command, asserting DQM = 1 for a byte means "ignore this byte, leave the cells unchanged." Setting DQM = 0 means "write this byte normally."</p>
+  <p>So if you want to write only the low byte of a 16-bit word:</p>
+  <pre><code><span class="cmt">// Want to write 0x__34 — change low byte to 0x34, leave high byte alone</span>
+DQ   &lt;= <span class="num">16'h0034</span>;  <span class="cmt">// upper 8 bits don&apos;t matter, will be masked</span>
+DQM  &lt;= <span class="num">2'b10</span>;     <span class="cmt">// LDQM=0 (write low), UDQM=1 (mask high)</span>
+</code></pre>
+  <p>This is essential for our 32-bit CPU: when the CPU does an SB (store byte), only one of four bytes within a 32-bit word should change, and the SDRAM controller has to translate that into the right DQM pattern across the two 16-bit beats that make up the word.</p>
+
+  <h3>Read usage</h3>
+  <p>During a READ, DQM=1 tri-states the corresponding DQ byte (the chip leaves it floating). This is rarely used in simple controllers — we just always set DQM=00 during reads and use the full 16 bits.</p>
+
+  <h3>Mapping CPU byte enables to DQM</h3>
+  <p>Our CPU has 4 byte enables (one per byte of the 32-bit word). Mapping them to two consecutive 16-bit SDRAM beats:</p>
+  <pre><code><span class="kw">wire</span> [<span class="num">3</span>:<span class="num">0</span>] cpu_be;  <span class="cmt">// from MEM stage</span>
+
+<span class="cmt">// First beat (low halfword) carries cpu bytes [1:0]</span>
+DQM_beat0[<span class="num">0</span>] = !cpu_be[<span class="num">0</span>];
+DQM_beat0[<span class="num">1</span>] = !cpu_be[<span class="num">1</span>];
+
+<span class="cmt">// Second beat (high halfword) carries cpu bytes [3:2]</span>
+DQM_beat1[<span class="num">0</span>] = !cpu_be[<span class="num">2</span>];
+DQM_beat1[<span class="num">1</span>] = !cpu_be[<span class="num">3</span>];
+</code></pre>
+  <p>Note the inversion: DQM is active-high (1 = mask), CPU byte-enables are active-high (1 = enable), so they invert.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="refresh">
+  <h2><span class="num">17</span>Refresh in depth</h2>
+  <p class="lede">Refresh is the chip's most surprising responsibility. The controller must guarantee it on its own clock — there's no protocol for the chip to ask.</p>
+
+  <h3>Two flavors</h3>
+  <table>
+    <tr><th>Flavor</th><th>Who triggers it</th><th>When to use</th></tr>
+    <tr><td><strong>AUTO-REFRESH</strong> (CAS-before-RAS)</td><td>Controller issues the command; chip refreshes one row in every bank using its internal counter</td><td>Normal operation. Must issue every ~7.8 µs on average.</td></tr>
+    <tr><td><strong>SELF-REFRESH</strong></td><td>Controller asserts CKE low while issuing the AUTO-REFRESH pattern; chip then refreshes itself with its own internal oscillator</td><td>Power-down. The controller can stop providing the clock entirely; the chip preserves data on its own.</td></tr>
+  </table>
+
+  <p>For our project we only use AUTO-REFRESH. SELF-REFRESH is for systems that want to suspend the CPU but keep memory contents (laptop sleep mode).</p>
+
+  <h3>Distributed vs burst refresh</h3>
+  <p>You have two strategies for meeting the 64 ms / 4096 rows requirement:</p>
+  <ul>
+    <li><strong>Distributed:</strong> issue one AUTO-REFRESH every ~15.6 µs forever. Smooth load, never starves, this is what 99% of controllers do.</li>
+    <li><strong>Burst:</strong> issue all 4096 refreshes back-to-back at the start of every 64 ms window, then ignore refresh for the rest of the period. The chip is unusable for ~250 µs every 64 ms, but the rest of the time you don't have to worry. Sometimes used in real-time systems.</li>
+  </ul>
+
+  <p>We do distributed refresh. A counter increments every cycle; when it hits the threshold (780 cycles for our 50 MHz clock), the controller raises a <code>refresh_pending</code> flag. Whenever the controller is in IDLE, it checks this flag first and serves a refresh before any pending request.</p>
+
+  <h3>What happens inside the chip on AUTO-REFRESH</h3>
+  <ol>
+    <li>Chip looks at its internal refresh counter (a 12-bit register that says "I&apos;ve refreshed up to row N").</li>
+    <li>Activates row N in <em>all 4 banks simultaneously</em>. (This is why all banks must be IDLE before issuing AUTO-REFRESH — there can't be a row open in any bank that would conflict.)</li>
+    <li>Sense amps fire and restore the cells in those four rows.</li>
+    <li>Precharges all four banks.</li>
+    <li>Increments the refresh counter (mod 4096).</li>
+  </ol>
+  <p>So one AUTO-REFRESH refreshes one row in each of 4 banks = 4 rows total worth of cells. To refresh the whole chip, you need to issue 4096 AUTO-REFRESH commands (one per row index).</p>
+
+  <p class="warn note"><strong>This is the tricky part of refresh accounting.</strong> The "every ~15.6 µs" interval is per-row, not per-command. If your chip has 4096 rows per bank, you need 4096 commands per 64 ms window, which is one every 64ms/4096 = 15.625 µs. Don't accidentally compute 64ms/(4096×4) and refresh 4× too often (harmless — wastes bandwidth) or 4× too rarely (data loss).</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="init">
+  <h2><span class="num">18</span>Initialization sequence</h2>
+  <p class="lede">SDRAM doesn't power up ready to use. You have to walk it through a precise sequence of commands or the chip's internal state machines won't be in a known state.</p>
+
+  <p>Here's the JEDEC standard init sequence, which the HY57V641620 follows:</p>
+
+  <div class="figure">
+    <svg viewBox="0 0 880 380" width="880" height="380" xmlns="http://www.w3.org/2000/svg">
+      <!-- Timeline -->
+      <line x1="40" y1="60" x2="850" y2="60" stroke="var(--muted)" stroke-width="1.5"/>
+      <text x="40" y="40" class="ttl">init timeline</text>
+
+      <!-- Step 1 -->
+      <circle cx="80" cy="60" r="6" fill="#fbbf24"/>
+      <text x="80" y="100" text-anchor="middle" class="ttl" fill="#fbbf24">1</text>
+      <text x="80" y="125" text-anchor="middle" class="lbl">Power on,</text>
+      <text x="80" y="140" text-anchor="middle" class="lbl">CKE low,</text>
+      <text x="80" y="155" text-anchor="middle" class="lbl">all NOPs</text>
+
+      <!-- Step 2 -->
+      <circle cx="240" cy="60" r="6" fill="#fbbf24"/>
+      <text x="240" y="100" text-anchor="middle" class="ttl" fill="#fbbf24">2</text>
+      <text x="240" y="125" text-anchor="middle" class="lbl">Wait ≥ 200 µs</text>
+      <text x="240" y="140" text-anchor="middle" class="lbl">(VDD stable,</text>
+      <text x="240" y="155" text-anchor="middle" class="lbl">internal cap charged)</text>
+      <text x="240" y="172" text-anchor="middle" class="lbl">CKE → high</text>
+
+      <!-- Step 3 -->
+      <circle cx="400" cy="60" r="6" fill="#6ee7b7"/>
+      <text x="400" y="100" text-anchor="middle" class="ttl" fill="#6ee7b7">3</text>
+      <text x="400" y="125" text-anchor="middle" class="lbl">PRECHARGE-ALL</text>
+      <text x="400" y="140" text-anchor="middle" class="lbl">(A10 = 1)</text>
+      <text x="400" y="155" text-anchor="middle" class="lbl">wait tRP</text>
+
+      <!-- Step 4 -->
+      <circle cx="540" cy="60" r="6" fill="#6ee7b7"/>
+      <text x="540" y="100" text-anchor="middle" class="ttl" fill="#6ee7b7">4</text>
+      <text x="540" y="125" text-anchor="middle" class="lbl">AUTO-REFRESH</text>
+      <text x="540" y="140" text-anchor="middle" class="lbl">× 2</text>
+      <text x="540" y="155" text-anchor="middle" class="lbl">(separated by tRC)</text>
+
+      <!-- Step 5 -->
+      <circle cx="680" cy="60" r="6" fill="#6ee7b7"/>
+      <text x="680" y="100" text-anchor="middle" class="ttl" fill="#6ee7b7">5</text>
+      <text x="680" y="125" text-anchor="middle" class="lbl">LOAD-MODE-REGISTER</text>
+      <text x="680" y="140" text-anchor="middle" class="lbl">(CL, burst type/len,</text>
+      <text x="680" y="155" text-anchor="middle" class="lbl">write burst mode)</text>
+      <text x="680" y="172" text-anchor="middle" class="lbl">wait tMRD</text>
+
+      <!-- Step 6 -->
+      <circle cx="820" cy="60" r="6" fill="#6ee7b7"/>
+      <text x="820" y="100" text-anchor="middle" class="ttl" fill="#6ee7b7">6</text>
+      <text x="820" y="125" text-anchor="middle" class="lbl">READY</text>
+      <text x="820" y="140" text-anchor="middle" class="lbl">enter normal</text>
+      <text x="820" y="155" text-anchor="middle" class="lbl">operation</text>
+
+      <text x="40" y="220" class="lbl">Why each step matters:</text>
+      <text x="40" y="245" class="small">• 200 µs: gives the on-die DLL/oscillators and internal voltage rails time to stabilize.</text>
+      <text x="40" y="263" class="small">• PRECHARGE-ALL: forces every bank into IDLE — the chip wakes up in an undefined row state, you must explicitly close everything.</text>
+      <text x="40" y="281" class="small">• AUTO-REFRESH × 2: the JEDEC spec says this is what's needed before LOAD-MODE-REGISTER will be honored. Empirically, two refreshes &quot;clear&quot; the internal state.</text>
+      <text x="40" y="299" class="small">• LOAD-MODE-REGISTER: until you set CL and burst length, the chip doesn&apos;t know how to respond to a READ. After this, the protocol is fully defined.</text>
+      <text x="40" y="317" class="small">• tMRD: small wait (2 cycles) for the mode register's new contents to propagate to the chip&apos;s control logic.</text>
+
+      <text x="40" y="350" class="small">If you skip any step, the chip will respond to commands but produce garbage data, and the failure mode may not show up until much later.</text>
+    </svg>
+    <div class="caption">Figure 10 — JEDEC SDR SDRAM init sequence. All chips broadly follow this; the exact sub-steps and waits are in each datasheet.</div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="mrs">
+  <h2><span class="num">19</span>The mode register</h2>
+  <p class="lede">A 13-bit configuration register inside the chip, written via the LOAD-MODE-REGISTER command. It tells the chip how to behave for the rest of the session.</p>
+
+  <p>The mode register isn't a memory location — it's an internal control register. You set it once at init, and the chip uses those settings for every subsequent READ/WRITE. To change it, you have to issue another LOAD-MODE-REGISTER command (and you must precharge all banks first).</p>
+
+  <h3>Bit layout (HY57V641620 / standard SDR)</h3>
+  <table>
+    <tr><th>Bits</th><th>Field</th><th>Meaning</th></tr>
+    <tr><td class="mono">A[12:10]</td><td>reserved</td><td>Set to 000.</td></tr>
+    <tr><td class="mono">A9</td><td>Write Burst Mode</td><td>0 = burst (writes use the same burst length as reads)<br>1 = single (writes are always 1 word regardless of burst length)</td></tr>
+    <tr><td class="mono">A[8:7]</td><td>Operating Mode</td><td>00 = standard. Other values reserved for vendor test modes.</td></tr>
+    <tr><td class="mono">A[6:4]</td><td>CAS Latency</td><td>010 = CL2<br>011 = CL3<br>(other values illegal for this chip)</td></tr>
+    <tr><td class="mono">A3</td><td>Burst Type</td><td>0 = sequential (col, col+1, col+2, …)<br>1 = interleaved</td></tr>
+    <tr><td class="mono">A[2:0]</td><td>Burst Length</td><td>000 = 1<br>001 = 2<br>010 = 4<br>011 = 8<br>111 = full page (sequential only)</td></tr>
+  </table>
+
+  <h3>Worked example: our settings</h3>
+  <p>For risc-doom we want CL=2, sequential burst, burst length 4, write burst mode same as read:</p>
+  <pre><code>A[12:10] = 000   <span class="cmt">// reserved</span>
+A9       = 0     <span class="cmt">// write burst = read burst</span>
+A[8:7]   = 00    <span class="cmt">// standard mode</span>
+A[6:4]   = 010   <span class="cmt">// CL = 2</span>
+A3       = 0     <span class="cmt">// sequential</span>
+A[2:0]   = 010   <span class="cmt">// burst length 4</span>
+
+<span class="cmt">// Concatenating MSB-first:</span>
+A[12:0]  = 13'b0_0_00_010_0_010 = <span class="num">13'h022</span>
+</code></pre>
+  <p>So during the LOAD-MODE-REGISTER command, we drive <code>A[12:0] = 13'h022</code> and BA = 00. That single command configures the chip for the rest of the session.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="timing">
+  <h2><span class="num">20</span>All the t-parameters</h2>
+  <p class="lede">A glossary of every timing parameter you'll see in an SDRAM datasheet, with what each one constrains and where it shows up in the controller.</p>
+
+  <table>
+    <tr><th>Symbol</th><th>Name</th><th>Typical (-7)</th><th>Constrains</th></tr>
+    <tr><td class="mono">tCK</td><td>Clock period</td><td>10 ns @ CL=2<br>7 ns @ CL=3</td><td>Maximum clock frequency. Different per CL setting.</td></tr>
+    <tr><td class="mono">tCH / tCL</td><td>Clock high / low time</td><td>3 ns each</td><td>Duty cycle of CLK.</td></tr>
+    <tr><td class="mono">tAC</td><td>Access time after CAS</td><td>6 ns max</td><td>Delay from clock edge after READ until DQ is valid. Determines CL.</td></tr>
+    <tr><td class="mono">tOH</td><td>Output data hold</td><td>2.5 ns min</td><td>How long DQ stays valid after the next clock edge. Setup margin for the receiver.</td></tr>
+    <tr><td class="mono">tDS / tDH</td><td>Data setup / hold (write)</td><td>1.5 / 0.8 ns</td><td>Setup and hold of DQ relative to CLK during writes. The controller must meet these.</td></tr>
+    <tr><td class="mono">tIS / tIH</td><td>Input setup / hold (cmd)</td><td>1.5 / 0.8 ns</td><td>Same for the command/address pins.</td></tr>
+    <tr><td class="mono">tRCD</td><td>RAS to CAS delay</td><td>20 ns</td><td>Min ACTIVE → READ/WRITE on the same bank.</td></tr>
+    <tr><td class="mono">tRP</td><td>Row precharge time</td><td>20 ns</td><td>Min PRECHARGE → next ACTIVE on the same bank.</td></tr>
+    <tr><td class="mono">tRAS (min)</td><td>Row active time</td><td>42 ns</td><td>Min time a row stays open (ACTIVE → PRECHARGE).</td></tr>
+    <tr><td class="mono">tRAS (max)</td><td>Row active limit</td><td>100 µs</td><td>Max time a row can stay open before forced PRECHARGE. Huge — only matters for open-page controllers.</td></tr>
+    <tr><td class="mono">tRC</td><td>Row cycle time</td><td>63 ns</td><td>Min ACTIVE → next ACTIVE same bank (full open-close-open cycle).</td></tr>
+    <tr><td class="mono">tRRD</td><td>Row-to-row delay</td><td>14 ns</td><td>Min ACTIVE → ACTIVE between different banks. Limits how fast you can stagger bank-level parallelism.</td></tr>
+    <tr><td class="mono">tRFC / tRRC</td><td>Refresh cycle time</td><td>63 ns (= tRC)</td><td>Min AUTO-REFRESH → next command. Same as tRC for this chip.</td></tr>
+    <tr><td class="mono">tDPL / tWR</td><td>Data-in to precharge / write recovery</td><td>2 CLK</td><td>Min last-write-data to PRECHARGE on same bank.</td></tr>
+    <tr><td class="mono">tMRD</td><td>Mode register set delay</td><td>2 CLK</td><td>Min LOAD-MODE-REGISTER → any other command.</td></tr>
+    <tr><td class="mono">tREF</td><td>Refresh interval</td><td>64 ms (or 32 ms hot)</td><td>Maximum time between refreshes for any given row.</td></tr>
+    <tr><td class="mono">tXSR</td><td>Self-refresh exit time</td><td>~70 ns</td><td>Min from leaving SELF-REFRESH to next command. Only matters if you use self-refresh.</td></tr>
+    <tr><td class="mono">tCKS / tCKH</td><td>CKE setup / hold</td><td>1.5 / 0.8 ns</td><td>Setup/hold for the CKE pin. Matters at power transitions.</td></tr>
+  </table>
+
+  <h3>The two kinds of t-parameters</h3>
+  <p>Notice that some t-parameters are in <strong>nanoseconds</strong> (tRCD, tRP, tRC) and others are in <strong>clock cycles</strong> (tDPL, tMRD, sometimes CL). The nanosecond ones translate to clock cycles based on your clock period — at 50 MHz, anything &lt; 20 ns rounds up to 1 cycle, anything &lt; 40 ns rounds up to 2 cycles, etc. The clock-cycle ones are the same regardless of clock frequency.</p>
+  <p>When converting nanoseconds to cycles: <strong>always round up</strong>, never down. And consider adding 1 cycle of safety margin for parameters near the boundary (tRCD = 20 ns / 20 ns = exactly 1 cycle is asking for trouble — make it 2).</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="pitfalls">
+  <h2><span class="num">21</span>Pitfalls and gotchas</h2>
+  <p class="lede">Things that look right in the datasheet but bite you in practice. Read this before you write a single line of FSM.</p>
+
+  <h3>1. Refresh starvation looks like memory corruption</h3>
+  <p>If your refresh logic has a bug that causes refresh to be skipped or delayed past 64 ms, the symptom is not "refresh failed" — it's "memory contains random bits in random places, growing worse over time, but only after the system has been running for a while." Tests that run quickly will pass. Doom will crash 30 seconds in. Always test with a memtest that runs for at least 10× the refresh interval (640 ms).</p>
+
+  <h3>2. tRAS min vs tRP — don't precharge too early</h3>
+  <p>You can't issue PRECHARGE the same cycle as READ. Even after the read data has come back, you must wait until <code>tRAS min</code> has elapsed since the ACTIVE that opened the row. On our chip, tRAS min = 42 ns = 3 cycles, and a typical read sequence already takes 5 cycles from ACTIVE to data, so this is satisfied automatically — but if you optimize the read path you can accidentally get inside the 3-cycle window and get undefined behavior.</p>
+
+  <h3>3. Address pins do double duty — easy to drive the wrong field</h3>
+  <p>A common bug: during the READ command, you accidentally drive the row address (which you used for ACTIVE) on A[12:0] instead of the column. The chip latches whatever's on the pins, so it'll happily read from <code>(row[7:0], current open row)</code> and produce wrong but not obviously corrupt data. Always have separate <code>row_to_sdram_addr</code> and <code>col_to_sdram_addr</code> wires and a mux that picks based on the current state.</p>
+
+  <h3>4. A10 dual-purpose during PRECHARGE</h3>
+  <p>A10 has special meaning during PRECHARGE — it's the "all banks" flag, not part of any address. If you forget to drive it explicitly during a PRECHARGE command, you might get a precharge-one-bank command (with random bank from BA pins) instead of precharge-all. Always force A10 = 1 during PRECHARGE if you intend to close everything (which our close-page controller always does).</p>
+
+  <h3>5. CKE must stay high — drive it explicitly</h3>
+  <p>The CKE pin defaults to undefined on power-up. If you don't drive it high during the init sequence, the chip will ignore CLK and your commands will go nowhere. The 200 µs initial wait must be done with CKE low (per spec), then you must transition it high before issuing any commands.</p>
+
+  <h3>6. Don't read data on the wrong cycle</h3>
+  <p>CAS latency is the number of cycles from READ command to <em>first</em> data beat. With CL=2, the data is on DQ on cycle 2 (counting cycle 0 as the READ command). Off-by-one here means you sample DQ on cycle 1 (which is invalid — chip hasn't put anything there yet) or cycle 3 (which works if burst length ≥ 2 because the second beat is there, but your &quot;first&quot; word will be the second one).</p>
+
+  <h3>7. PCB skew between CLK and DQ pins</h3>
+  <p>The clock arrives at the SDRAM chip at a slightly different time than the data, due to PCB trace length differences. The datasheet's tAC, tDS, tDH are measured at the chip's pins — but your simulation has the clock and data both arriving at the FPGA's I/O cells in sync. This is one of the most common reasons a controller "works in simulation but corrupts data on hardware." Mitigations: use Cyclone IV's IO registers (DDIO outputs), match the clock and data trace lengths during PCB layout, add Quartus IO timing constraints.</p>
+
+  <h3>8. Don't issue commands during the init wait</h3>
+  <p>The 200 µs power-up wait isn't a "polite suggestion" — the chip's internal state machines haven't settled yet. Issuing any command before the wait completes can leave the chip in an unrecoverable bad state until the next power cycle. Always include the wait, always count it in your INIT FSM, never skip it even in simulation.</p>
+
+  <h3>9. Mode register bits are address bits at the wrong time</h3>
+  <p>During the LOAD-MODE-REGISTER command, the mode register contents come on the A[12:0] pins. This means your address bus mux must have a "mode register" source, not just "row" and "column." Easy to forget if you only test reads and writes.</p>
+
+  <h3>10. Bank conflict — same bank, different row</h3>
+  <p>If you issue ACTIVE for row 5 while bank 0 already has row 12 open, the chip's behavior is undefined. You must issue PRECHARGE for that bank (and wait tRP) before opening a different row. With close-page (always precharge after every transaction) you avoid this entirely. With open-page, you have to track per-bank open rows.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="controller">
+  <h2><span class="num">22</span>The controller's job</h2>
+  <p class="lede">After all that, what does an SDRAM controller actually do? It's a translation layer that hides this entire mess from the CPU.</p>
+
+  <h3>From the CPU's point of view</h3>
+  <p>The CPU wants a simple memory interface:</p>
+  <pre><code>req_addr   = some 32-bit word address
+req_we     = 0 (read) or 1 (write)
+req_wdata  = data to write (if write)
+req_be     = byte enables
+req_valid  = 1 when there's a request
+
+rsp_data   = read data (eventually)
+rsp_valid  = 1 when read data is here
+ready      = 1 when the controller can accept this cycle
+</code></pre>
+  <p>That's a standard "ready/valid" handshake. The CPU presents a request, the controller says "ready" when it can take it, then later asserts "rsp_valid" with the data. The CPU doesn't know about banks, rows, refresh, CAS latency, or any of it.</p>
+
+  <h3>From the chip's point of view</h3>
+  <p>The chip wants the JEDEC protocol — commands every cycle, addresses split into row/column, refreshes on schedule, init done correctly. None of which the CPU is willing to provide.</p>
+
+  <h3>The controller bridges them</h3>
+  <p>It's a finite state machine that:</p>
+  <ol>
+    <li>Boots up: walks through the init sequence, ignoring CPU requests until done.</li>
+    <li>Sits in IDLE: serves pending refreshes first, then accepts CPU requests.</li>
+    <li>Translates each request into a sequence of chip commands: ACTIVE → READ/WRITE → PRECHARGE.</li>
+    <li>Counts cycles between commands so all t-parameters are met.</li>
+    <li>Captures read data on the right cycles.</li>
+    <li>Drives DQM correctly for byte-masked writes.</li>
+    <li>Tracks the refresh interval and inserts AUTO-REFRESH between transactions.</li>
+    <li>Asserts ready/valid signals back to the CPU correctly so the pipeline stalls cleanly.</li>
+  </ol>
+
+  <p>Everything in this tutorial leads to that FSM. Every state in the controller's diagram corresponds to a phase of the protocol you've now learned. Every cycle counter tracks one of the t-parameters. Every signal-driving block is one of the rows of the command table.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="compare">
+  <h2><span class="num">23</span>SDRAM vs SRAM, DDR, Flash</h2>
+  <p class="lede">A quick map of the memory landscape so you know where SDRAM sits.</p>
+
+  <table>
+    <tr><th>Type</th><th>Bit cell</th><th>Volatile?</th><th>Latency</th><th>Density</th><th>Use case</th></tr>
+    <tr><td>SRAM</td><td>6T flip-flop</td><td>yes</td><td>1 cycle</td><td>low</td><td>CPU caches, FPGA BRAM, register files</td></tr>
+    <tr><td>SDR SDRAM</td><td>1T1C + sense amp</td><td>yes</td><td>~6 cycles random / 1 cycle burst</td><td>high</td><td>1990s–early 2000s PC main memory; FPGA dev boards today</td></tr>
+    <tr><td>DDR / DDR2/3/4/5</td><td>1T1C + sense amp + DLL/PLL</td><td>yes</td><td>similar in cycles, faster clock</td><td>high</td><td>Modern PC/server main memory</td></tr>
+    <tr><td>NOR Flash</td><td>floating-gate transistor</td><td>no</td><td>~50 ns read, ms write/erase</td><td>medium</td><td>Boot ROMs, FPGA configuration storage</td></tr>
+    <tr><td>NAND Flash</td><td>floating-gate, serial array</td><td>no</td><td>~10 µs read (page), ms write</td><td>very high</td><td>SSDs, SD cards, USB sticks</td></tr>
+    <tr><td>EEPROM</td><td>floating-gate</td><td>no</td><td>fast read, slow byte write</td><td>low</td><td>Configuration, calibration data</td></tr>
+  </table>
+
+  <h3>Why SDRAM (and not SRAM) for our project</h3>
+  <p>SRAM would be perfect — fast, simple — but you can't get 8 MB of SRAM cheaply, and the board doesn't have any. The on-chip BRAM is the only SRAM available, and it's limited to ~30 KB.</p>
+  <p>SDRAM is the cheapest commodity bulk memory you can solder onto a small dev board. It costs a fraction of SRAM per byte and is available in capacities up to multiple gigabytes. The price you pay is the protocol complexity in this tutorial.</p>
+
+  <h3>Why SDR (and not DDR)?</h3>
+  <p>DDR adds: dual-edge clocking, on-die DLL, source-synchronous strobes (DQS), more complex training, higher pin counts, much tighter PCB requirements. Implementing a DDR controller from scratch on a hobby Cyclone IV is hard. SDR is the educational sweet spot — simple enough to build by hand, complex enough that you learn what every t-parameter does.</p>
+</section>
+
+<!-- ════════════════════════════════════════════════════════════ -->
+<section id="glossary">
+  <h2><span class="num">24</span>Glossary</h2>
+
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td><strong>SDRAM</strong></td><td>Synchronous Dynamic Random-Access Memory. A clocked DRAM with a defined command protocol.</td></tr>
+    <tr><td><strong>SDR SDRAM</strong></td><td>Single Data Rate SDRAM. Data transfers happen on rising clock edge only. The original 1997 spec.</td></tr>
+    <tr><td><strong>DDR SDRAM</strong></td><td>Double Data Rate. Data transfers happen on both clock edges. Higher bandwidth at the same clock.</td></tr>
+    <tr><td><strong>DRAM cell / 1T1C</strong></td><td>One Transistor, One Capacitor. The bit cell of every modern DRAM.</td></tr>
+    <tr><td><strong>Word line</strong></td><td>The horizontal wire that, when raised, connects all cells in a row to their bit lines.</td></tr>
+    <tr><td><strong>Bit line</strong></td><td>The vertical wire shared by all cells in a column. Used to read or write the cell at the active row.</td></tr>
+    <tr><td><strong>Sense amplifier</strong></td><td>The differential amplifier at the end of each bit line that detects the tiny ±100 mV swing produced by reading a cell and amplifies it to a full rail signal.</td></tr>
+    <tr><td><strong>Row buffer</strong></td><td>The set of sense amplifiers, considered as a register holding one full row's worth of data.</td></tr>
+    <tr><td><strong>Bank</strong></td><td>An independent sub-array of cells with its own row buffer. Multiple banks share the I/O pins but have independent state.</td></tr>
+    <tr><td><strong>ACTIVE / Activate</strong></td><td>The command that opens a row — drives the word line, fires the sense amps, restores the cells.</td></tr>
+    <tr><td><strong>PRECHARGE</strong></td><td>The command that closes a row — lowers the word line, equalizes bit lines back to VDD/2.</td></tr>
+    <tr><td><strong>CAS Latency / CL</strong></td><td>The number of clock cycles between READ command and first data on DQ.</td></tr>
+    <tr><td><strong>Burst length / BL</strong></td><td>How many consecutive data words a single READ or WRITE produces.</td></tr>
+    <tr><td><strong>tRCD</strong></td><td>RAS-to-CAS Delay. Min time from ACTIVE to READ/WRITE on the same bank.</td></tr>
+    <tr><td><strong>tRP</strong></td><td>Row Precharge time. Min time from PRECHARGE to next ACTIVE on the same bank.</td></tr>
+    <tr><td><strong>tRAS</strong></td><td>Row Active time. Min time a row must stay open before it can be precharged.</td></tr>
+    <tr><td><strong>tRC</strong></td><td>Row Cycle time. Min time between two ACTIVEs on the same bank (full activate-precharge-activate loop).</td></tr>
+    <tr><td><strong>tRFC</strong></td><td>Refresh Cycle time. How long an AUTO-REFRESH command occupies the chip.</td></tr>
+    <tr><td><strong>tWR / tDPL</strong></td><td>Write Recovery / Data-In to Precharge. Min time from last write data to PRECHARGE on same bank.</td></tr>
+    <tr><td><strong>tREF / tREFI</strong></td><td>Refresh interval. How often AUTO-REFRESH must be issued.</td></tr>
+    <tr><td><strong>Auto-refresh</strong></td><td>The standard refresh command. Chip uses an internal counter to pick which row to refresh.</td></tr>
+    <tr><td><strong>Self-refresh</strong></td><td>Power-down mode where the chip refreshes itself with no external clock.</td></tr>
+    <tr><td><strong>CKE</strong></td><td>Clock Enable pin. When low, the chip ignores the system clock.</td></tr>
+    <tr><td><strong>DQ</strong></td><td>Data pins. Bidirectional. 16 of them on a ×16 chip.</td></tr>
+    <tr><td><strong>DQM</strong></td><td>Data Mask pins. Used to mask individual bytes during writes (or tri-state during reads).</td></tr>
+    <tr><td><strong>Mode Register</strong></td><td>13-bit configuration register inside the chip. Set with the LOAD-MODE-REGISTER command.</td></tr>
+    <tr><td><strong>Open page / Close page</strong></td><td>Controller policies. Open-page leaves rows active across transactions to amortize tRCD; close-page always precharges, simpler.</td></tr>
+    <tr><td><strong>JEDEC</strong></td><td>The Joint Electron Device Engineering Council. Sets the SDRAM standards. Datasheet timings are usually JEDEC-compliant.</td></tr>
+  </table>
+</section>
+
+<hr>
+
+<p style="text-align: center; color: var(--muted); font-size: 12px;">
+  SDRAM tutorial · risc-doom · 2026-04-08
+</p>
+
+</main>
+</div>
+
+</body>
+</html>

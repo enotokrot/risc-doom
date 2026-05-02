@@ -51,9 +51,24 @@ module rv32im_cpu (
     wire [31:0] pc_branch_target;   // from EX
     wire        pc_redirect;        // branch taken or jump
 
-    wire stall_pc, stall_if_id;
-    wire flush_if_id, flush_id_ex;
+    wire haz_stall_pc, haz_stall_if_id;
+    wire haz_flush_if_id, haz_flush_id_ex;
     wire stall_idex, stall_exmem, stall_memwb;
+
+    // Fetch-halt override (driven below, after id_ecall / id_illegal exist)
+    //
+    // Only stall_pc is overridden here — IF/ID and ID/EX flushes are NOT
+    // forced by fetch_halted.  Rationale: after ECALL/illegal has moved
+    // past IF/ID into ID/EX, freezing PC is sufficient to prevent further
+    // commits.  The imem_router returns a hard-coded NOP for unmapped
+    // fetches, so any stray speculative fetches become architecturally
+    // inert NOPs that flow harmlessly through the pipeline while the
+    // trigger instruction drains to WB.
+    wire fetch_halted;
+    wire stall_pc    = haz_stall_pc    || fetch_halted;
+    wire stall_if_id = haz_stall_if_id;
+    wire flush_if_id = haz_flush_if_id;
+    wire flush_id_ex = haz_flush_id_ex;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n)
@@ -276,14 +291,64 @@ module rv32im_cpu (
         .fwd_a         (fwd_a),
         .fwd_b         (fwd_b),
         // Pipeline controls
-        .stall_pc      (stall_pc),
-        .stall_if_id   (stall_if_id),
-        .flush_id_ex   (flush_id_ex),
-        .flush_if_id   (flush_if_id),
+        .stall_pc      (haz_stall_pc),
+        .stall_if_id   (haz_stall_if_id),
+        .flush_id_ex   (haz_flush_id_ex),
+        .flush_if_id   (haz_flush_if_id),
         .stall_idex    (stall_idex),
         .stall_exmem   (stall_exmem),
         .stall_memwb   (stall_memwb)
     );
+
+    // =========================================================================
+    //  FETCH HALT — freeze PC after ECALL / illegal instruction
+    //
+    //  Without this, the CPU keeps fetching for ~4 cycles after ECALL enters
+    //  IF/ID (halt only fires when ECALL reaches WB).  PC walks past the end
+    //  of loaded code into unmapped or uninitialized memory, polluting
+    //  waveforms and risking undefined behaviour on silicon.
+    //
+    //  Latched on the clock edge right after the trigger instruction has
+    //  actually advanced from IF/ID to ID/EX (!stall_if_id && !flush_id_ex),
+    //  so memory stalls / branch flushes don't prematurely arm the halt.
+    //  Once latched, fetch_halted drives stall_pc high and PC freezes at
+    //  (trigger_pc + 8) — the two in-flight speculative fetches complete
+    //  harmlessly (imem_router returns NOP for unmapped addresses), and the
+    //  trigger drains through EX/MEM → WB where halt fires.
+    // =========================================================================
+    reg fetch_halted_r;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            fetch_halted_r <= 1'b0;
+        else if ((id_ecall || id_illegal)
+                 && ifid_valid
+                 && !haz_stall_if_id
+                 && !haz_flush_id_ex)
+            fetch_halted_r <= 1'b1;
+    end
+    assign fetch_halted = fetch_halted_r;
+
+    // =========================================================================
+    //  TRAP — latched on illegal instruction detection in ID
+    //
+    //  Captures the PC of the first illegal instruction seen. Stays high
+    //  until reset. Lets testbenches and debuggers observe decoder faults.
+    // =========================================================================
+    reg        trap_r;
+    reg [31:0] trap_pc_r;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            trap_r    <= 1'b0;
+            trap_pc_r <= 32'h0;
+        end else if (id_illegal
+                     && ifid_valid
+                     && !haz_stall_if_id
+                     && !haz_flush_id_ex
+                     && !trap_r) begin
+            trap_r    <= 1'b1;
+            trap_pc_r <= ifid_pc;
+        end
+    end
 
     // ---- Operand A (rs1 or PC) with forwarding ---------------------------
     wire [31:0] rs1_fwd = (fwd_a == `FWD_MEM) ? exmem_alu_result :
@@ -519,7 +584,7 @@ module rv32im_cpu (
     //  trap is reserved for illegal opcodes / CSR faults (future work).
     // =========================================================================
     assign halt     = memwb_ecall;
-    assign trap     = 1'b0;    // TODO: CSR trap controller
-    assign trap_pc  = 32'd0;
+    assign trap     = trap_r;        // pulses high on first illegal instruction
+    assign trap_pc  = trap_pc_r;     // PC of first illegal instruction
 
 endmodule

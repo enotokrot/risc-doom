@@ -39,6 +39,7 @@ set_global_assignment -name VERILOG_FILE ../rtl/peripherals/uart_tx.v
 set_global_assignment -name VERILOG_FILE ../rtl/peripherals/uart_rx.v
 set_global_assignment -name VERILOG_FILE ../rtl/peripherals/vga_ctrl.v
 set_global_assignment -name VERILOG_FILE ../rtl/peripherals/jtag_bridge.v
+set_global_assignment -name VERILOG_FILE ../rtl/peripherals/spi_master.v
 # PLL
 set_global_assignment -name VERILOG_FILE ../rtl/pll.v
 # Top level
@@ -129,6 +130,12 @@ set_location_assignment PIN_43  -to sdram_clk
 # Byte masks
 set_location_assignment PIN_42  -to sdram_dqm[0]
 set_location_assignment PIN_55  -to sdram_dqm[1]
+
+# SPI / SD Card (extension connector — update pins for your board)
+# set_location_assignment PIN_xxx -to spi_cs_n
+# set_location_assignment PIN_xxx -to spi_sclk
+# set_location_assignment PIN_xxx -to spi_mosi
+# set_location_assignment PIN_xxx -to spi_miso
 
 # ---------------------------------------------------------------------------
 #  I/O standards — all 3.3V LVTTL

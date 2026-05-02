@@ -1,0 +1,94 @@
+set_global_assignment -name FAMILY "Cyclone IV E"
+set_global_assignment -name DEVICE EP4CE6E22C8
+set_global_assignment -name TOP_LEVEL_ENTITY vga_all_scan_top
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
+
+set_global_assignment -name VERILOG_FILE ../rtl/vga_all_scan_top.v
+
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
+
+set_location_assignment PIN_23 -to clk_50
+set_location_assignment PIN_25 -to rst_btn_n
+
+set_location_assignment PIN_28 -to p28
+set_location_assignment PIN_30 -to p30
+set_location_assignment PIN_31 -to p31
+set_location_assignment PIN_32 -to p32
+set_location_assignment PIN_33 -to p33
+set_location_assignment PIN_34 -to p34
+set_location_assignment PIN_38 -to p38
+set_location_assignment PIN_39 -to p39
+set_location_assignment PIN_43 -to p43
+set_location_assignment PIN_44 -to p44
+set_location_assignment PIN_46 -to p46
+set_location_assignment PIN_49 -to p49
+set_location_assignment PIN_50 -to p50
+set_location_assignment PIN_51 -to p51
+set_location_assignment PIN_52 -to p52
+set_location_assignment PIN_53 -to p53
+set_location_assignment PIN_54 -to p54
+set_location_assignment PIN_55 -to p55
+set_location_assignment PIN_58 -to p58
+set_location_assignment PIN_59 -to p59
+set_location_assignment PIN_60 -to p60
+set_location_assignment PIN_64 -to p64
+set_location_assignment PIN_65 -to p65
+set_location_assignment PIN_66 -to p66
+set_location_assignment PIN_67 -to p67
+set_location_assignment PIN_68 -to p68
+set_location_assignment PIN_69 -to p69
+set_location_assignment PIN_70 -to p70
+set_location_assignment PIN_71 -to p71
+set_location_assignment PIN_72 -to p72
+set_location_assignment PIN_73 -to p73
+set_location_assignment PIN_74 -to p74
+set_location_assignment PIN_75 -to p75
+set_location_assignment PIN_76 -to p76
+set_location_assignment PIN_77 -to p77
+set_location_assignment PIN_80 -to p80
+set_location_assignment PIN_83 -to p83
+set_location_assignment PIN_84 -to p84
+set_location_assignment PIN_85 -to p85
+set_location_assignment PIN_86 -to p86
+set_location_assignment PIN_87 -to p87
+set_location_assignment PIN_98 -to p98
+set_location_assignment PIN_99 -to p99
+set_location_assignment PIN_100 -to p100
+set_location_assignment PIN_101 -to p101
+set_location_assignment PIN_103 -to p103
+set_location_assignment PIN_104 -to p104
+set_location_assignment PIN_105 -to p105
+set_location_assignment PIN_106 -to p106
+set_location_assignment PIN_110 -to p110
+set_location_assignment PIN_111 -to p111
+set_location_assignment PIN_112 -to p112
+set_location_assignment PIN_113 -to p113
+set_location_assignment PIN_119 -to p119
+set_location_assignment PIN_120 -to p120
+set_location_assignment PIN_121 -to p121
+set_location_assignment PIN_124 -to p124
+set_location_assignment PIN_125 -to p125
+set_location_assignment PIN_126 -to p126
+set_location_assignment PIN_127 -to p127
+set_location_assignment PIN_128 -to p128
+set_location_assignment PIN_129 -to p129
+set_location_assignment PIN_132 -to p132
+set_location_assignment PIN_133 -to p133
+set_location_assignment PIN_135 -to p135
+set_location_assignment PIN_136 -to p136
+set_location_assignment PIN_137 -to p137
+set_location_assignment PIN_138 -to p138
+set_location_assignment PIN_141 -to p141
+set_location_assignment PIN_142 -to p142
+set_location_assignment PIN_143 -to p143
+set_location_assignment PIN_144 -to p144
+
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to clk_50
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to rst_btn_n
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to p*
+
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND "AS INPUT TRI-STATED"

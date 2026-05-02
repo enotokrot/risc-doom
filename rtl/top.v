@@ -42,6 +42,12 @@ module top (
     output wire        vga_hsync,
     output wire        vga_vsync,
 
+    // ---- SPI (SD card) ---------------------------------------------------
+    output wire        spi_sclk,
+    output wire        spi_mosi,
+    input  wire        spi_miso,
+    output wire        spi_cs_n,
+
     // ---- SDRAM -----------------------------------------------------------
     output wire        sdram_clk,
     output wire        sdram_cke,
@@ -454,6 +460,33 @@ module top (
         end
     end
 
+    // ---- SPI master (SD card) -------------------------------------------
+    wire        spi_busy;
+    wire [7:0]  spi_rx_data;
+    wire [7:0]  spi_clkdiv_val;
+    wire        spi_cs_n_val;
+
+    wire spi_data_wr = (|mmio_we) && (dmem_addr == `ADDR_SPI_DATA);
+    wire spi_div_wr  = (|mmio_we) && (dmem_addr == `ADDR_SPI_CLKDIV);
+    wire spi_cs_wr   = (|mmio_we) && (dmem_addr == `ADDR_SPI_CS);
+
+    spi_master u_spi (
+        .clk       (clk_cpu),
+        .rst_n     (rst_n),
+        .wr_data   (mmio_wdata[7:0]),
+        .wr_en     (spi_data_wr),
+        .div_wr_en (spi_div_wr),
+        .cs_wr_en  (spi_cs_wr),
+        .rd_data   (spi_rx_data),
+        .busy      (spi_busy),
+        .clkdiv    (spi_clkdiv_val),
+        .cs_n_reg  (spi_cs_n_val),
+        .spi_sclk  (spi_sclk),
+        .spi_mosi  (spi_mosi),
+        .spi_miso  (spi_miso),
+        .spi_cs_n  (spi_cs_n)
+    );
+
     // ---- MMIO read mux -------------------------------------------------
     always @(*) begin
         if (dmem_addr == `ADDR_UART)
@@ -464,6 +497,14 @@ module top (
             mmio_rdata = {28'd0, gpio_out};
         else if (dmem_addr == `ADDR_TIMER)
             mmio_rdata = mtime;
+        else if (dmem_addr == `ADDR_SPI_DATA)
+            mmio_rdata = {24'd0, spi_rx_data};
+        else if (dmem_addr == `ADDR_SPI_STATUS)
+            mmio_rdata = {31'd0, spi_busy};
+        else if (dmem_addr == `ADDR_SPI_CLKDIV)
+            mmio_rdata = {24'd0, spi_clkdiv_val};
+        else if (dmem_addr == `ADDR_SPI_CS)
+            mmio_rdata = {31'd0, spi_cs_n_val};
         else
             mmio_rdata = 32'd0;
     end

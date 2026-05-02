@@ -66,7 +66,7 @@
 <div class="layout">
 <aside>
   <h1>Integration Bugs</h1>
-  <span class="tag">Post-mortem &middot; 8 bugs</span>
+  <span class="tag">Post-mortem &middot; 9 bugs</span>
   <ol>
     <li><a href="#overview">Overview</a></li>
     <li><a href="#bug1">SDRAM write completion</a></li>
@@ -77,6 +77,7 @@
     <li><a href="#bug6">req_valid dropped in PENDING</a></li>
     <li><a href="#bug7">Branch target lost on I-miss</a></li>
     <li><a href="#bug8">BRAM registered read latency</a></li>
+    <li><a href="#bug9">S-type immediate encoding</a></li>
     <li><a href="#lessons">Lessons learned</a></li>
   </ol>
 </aside>
@@ -84,7 +85,7 @@
 <main>
 <div class="hero">
   <h1>Integration Bugs</h1>
-  <p class="sub">Eight bugs found during CPU integration and Doom-like workload testing. Each one passed all unit tests but failed when the full system ran together. This is the story of why integration testing catches what unit tests miss.</p>
+  <p class="sub">Nine bugs found during CPU integration and Doom-like workload testing. Each one passed all unit tests but failed when the full system ran together. This is the story of why integration testing catches what unit tests miss.</p>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════ -->
@@ -101,6 +102,7 @@
     <tr><td>6</td><td>req_valid dropped in PENDING state</td><td><span class="severity sev-crit">CRITICAL</span></td><td>Doom test</td><td>Passed all 270</td><td>~100</td></tr>
     <tr><td>7</td><td>Branch target lost during I-cache miss</td><td><span class="severity sev-crit">CRITICAL</span></td><td>Doom test</td><td>Passed all 270</td><td>~90</td></tr>
     <tr><td>8</td><td>BRAM registered read latency</td><td><span class="severity sev-high">HIGH</span></td><td>Doom test (stack call)</td><td>Passed all 270</td><td>~200</td></tr>
+    <tr><td>9</td><td>S-type immediate encoding error in hand-assembled SPI test</td><td><span class="severity sev-high">HIGH</span></td><td>SPI full-chip integration</td><td>Passed all</td><td>~50</td></tr>
   </table>
 
   <p class="danger note"><strong>Key insight:</strong> Bugs 5, 6, 7, and 8 each passed ALL 270 existing tests — including the full-system test, the bootloader test, and both verification plan suites. They only appeared when a program combined I-cache misses, D-side SDRAM accesses, BRAM stack operations, and branches in the same execution flow. This is the irreducible complexity of integration: each module works perfectly alone, but the timing interactions between them create emergent failures.</p>
@@ -500,8 +502,46 @@ Cycle N+1: BRAM outputs correct data — but it's too late.
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════ -->
+<section id="bug9">
+  <h2><span class="num">10</span>Bug 9 — S-type immediate encoding error in hand-assembled SPI test</h2>
+  <p class="lede"><span class="severity sev-high">HIGH</span> — SPI loopback returned 0x00 instead of 0xA5 during full-chip integration. The CPU executed the wrong instruction correctly — it was a test bug, not an RTL bug.</p>
+
+  <h3>The symptom</h3>
+  <p>During SPI full-chip integration, a loopback test was expected to shift out 0xA5 and receive it back. Instead the received byte was 0x00. The SPI controller was verified working in isolation, so suspicion fell on the CPU-side test program.</p>
+
+  <h3>The root cause</h3>
+  <p>The hand-assembled <code>SW</code> (store word) instructions in the SPI testbench had incorrect immediate field encoding. The RV32I S-type format splits the 12-bit immediate across two non-contiguous fields:</p>
+
+  <pre><code><span class="cmt">// S-type format: imm[11:5] | rs2 | rs1 | funct3 | imm[4:0] | opcode</span>
+<span class="cmt">//                [31:25]   [24:20][19:15] [14:12]  [11:7]    [6:0]</span>
+
+<span class="cmt">// Example: SW x21, 0x48(x20)</span>
+<span class="cmt">// offset 0x48 = 12'h048 = 12'b0000_0100_1000</span>
+<span class="cmt">// imm[11:5] = 0000_010 = 7'b0000010  → bits[31:25]</span>
+<span class="cmt">// imm[4:0]  = 01000    = 5'b01000    → bits[11:7]</span></code></pre>
+
+  <p>The offsets 0x40, 0x48, and 0x4C were encoded incorrectly. For example, <code>SW x21, 0x48(x20)</code> was encoded as <code>0x015A2423</code> but the correct encoding is <code>0x055A2423</code>. The <code>imm[11:5]</code> field was wrong, causing the store to write to the wrong memory offset. The SPI control registers never received the intended values.</p>
+
+  <h3>The fix</h3>
+  <p>Regenerated all S-type encodings using a Python encoder script. Correct encodings:</p>
+
+  <table>
+    <tr><th>Instruction</th><th>Broken encoding</th><th>Correct encoding</th></tr>
+    <tr><td class="mono">SW x21, 0x48(x20)</td><td class="mono">0x015A2423</td><td class="mono">0x055A2423</td></tr>
+    <tr><td class="mono">SW x0,  0x4C(x20)</td><td class="mono">---</td><td class="mono">0x040A2623</td></tr>
+    <tr><td class="mono">SW x22, 0x40(x20)</td><td class="mono">---</td><td class="mono">0x056A2023</td></tr>
+    <tr><td class="mono">SW x24, 0x4C(x20)</td><td class="mono">---</td><td class="mono">0x058A2623</td></tr>
+  </table>
+
+  <h3>Why tests missed it</h3>
+  <p>All CPU unit tests use <code>$readmemh</code> to load test programs from compiler-generated hex files — the toolchain produces correct encodings. Only hand-assembled programs embedded directly in testbenches are vulnerable to encoding errors. The CPU decoded and executed the wrong instruction perfectly — the bug was in the test stimulus, not in any RTL module.</p>
+
+  <p class="warn note"><strong>Lesson:</strong> Never hand-encode S-type or B-type instructions. Both formats split the immediate across non-contiguous bit fields, making manual encoding extremely error-prone. Always use a toolchain (assembler, objcopy) or at minimum a Python encoder script to generate instruction words. This applies to any instruction format with split immediates.</p>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
 <section id="lessons">
-  <h2><span class="num">10</span>Lessons learned</h2>
+  <h2><span class="num">11</span>Lessons learned</h2>
 
   <h3>Why unit tests aren't enough</h3>
   <p>Every bug in this list passed all unit tests. The controller tests verified the controller. The arbiter tests verified the arbiter. The cache tests verified the cache. The CPU tests verified the CPU. Each module was <strong>correct in isolation</strong>.</p>
@@ -514,6 +554,7 @@ Cycle N+1: BRAM outputs correct data — but it's too late.
     <tr><td>Pipeline stall + dmem_router (re-trigger on release)</td><td>#5, #6</td></tr>
     <tr><td>I-cache miss + branch resolution (pipeline drain)</td><td>#7</td></tr>
     <tr><td>BRAM latency + pipeline advance (registered vs combinational)</td><td>#8</td></tr>
+    <tr><td>Hand-assembled S-type encoding (split immediate fields)</td><td>#9</td></tr>
   </table>
 
   <h3>What would have caught them earlier</h3>
@@ -531,7 +572,7 @@ Cycle N+1: BRAM outputs correct data — but it's too late.
 </section>
 
 <hr>
-<p style="text-align:center;color:var(--muted);font-size:12px;">Integration bugs post-mortem · risc-doom · 2026-04-19</p>
+<p style="text-align:center;color:var(--muted);font-size:12px;">Integration bugs post-mortem · risc-doom · 2026-04-20</p>
 </main>
 </div>
 </body>

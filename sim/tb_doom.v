@@ -97,7 +97,7 @@ module tb_doom;
     );
 
     // ---- Instruction path ----
-    imem_router u_imem_router (
+    imem_router u_imem_router (.clk(clk), .rst_n(rst_n),
         .cpu_addr(imem_addr), .imem_data(imem_data), .imem_ready(imem_ready),
         .rom_addr(rom_addr), .rom_data(rom_data),
         .cache_addr(cache_addr), .cache_data(cache_data), .cache_ready(cache_ready)
